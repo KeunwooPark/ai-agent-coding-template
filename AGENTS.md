@@ -74,7 +74,8 @@ Each task starts from one GitHub issue.
   `gh issue create`. Tell the user the issue number.
 - Read the issue and its comments before you start.
 - If the issue does not state what "done" means, ask the user before you write code.
-- Own one issue at a time. The Worktrees section below states the limits.
+- Own no more than two issues at a time. The Worktrees section below states the
+  limits.
 - Keep the change inside the scope of the issue. If you find other work, open a new
   issue for it. Do not fix it in the current branch.
 - Put `Closes #<number>` in the pull-request body. GitHub then closes the issue at
@@ -117,8 +118,7 @@ A hotfix branch is the one exception. It starts from `origin/main` and uses the 
 
 - Use exactly one worktree and one pull request for each issue that you own.
 - Do not put two issues in one worktree. Do not put two issues in one pull request.
-- Work on one issue at a time. Merge the current issue's pull request before you
-  create the next worktree.
+- Work on one issue at a time. The next subsection states the one exception.
 - Other agents work on other issues at the same time, each in its own worktree. A
   worktree that another agent owns does not block you.
 - Create a task worktree inside this repository at `.worktrees/<task>`. Do not create
@@ -136,6 +136,22 @@ These commands create a worktree for issue 42:
 
     git fetch origin
     git worktree add -b fix/42-empty-login .worktrees/42-empty-login origin/staging
+
+### While a pull request waits for the merge
+
+A pull request can wait a long time for the user's review and merge. You can start one
+more issue during that time.
+
+- Have no more than one pull request that waits for the merge. You then own no more
+  than two issues: the waiting issue and the current issue.
+- Start the next issue only after the waiting pull request passes its required checks.
+- Do not start an issue that needs the change in the waiting pull request. The new
+  branch starts from `origin/staging`, and `origin/staging` does not hold that change.
+- If the waiting pull request gets a review comment or a failed check, go back to it.
+  Commit the current work first, and then fix the waiting pull request.
+- If you finish the current issue while the first pull request still waits, do not
+  open a second pull request. Push the branch, and tell the user that it is ready.
+- After the first pull request merges, open the pull request for the current issue.
 
 ## Git hooks
 
@@ -178,6 +194,9 @@ Follow these steps for each issue.
 
 "Open a pull request" and "merge a pull request" are two separate requests. Open one
 when you finish the work. Merge one only when the user asks for a merge.
+
+You can have only one pull request that waits for the merge. If one already waits,
+the Worktrees section above states what to do.
 
 If a check fails, do not merge. Fix the branch, push it again, and wait for the checks
 on the new head.
