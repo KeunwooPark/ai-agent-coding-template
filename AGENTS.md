@@ -288,11 +288,13 @@ then gives `main` and `staging` one common history.
 2. If `staging` is not the default branch, run
    `gh repo edit --default-branch staging`.
 3. Add the secret `HAWKY_API_KEY`: `gh secret set HAWKY_API_KEY`.
-4. Add the variable `HAWKY_BASE_URL`: `gh variable set HAWKY_BASE_URL`.
-5. Add a ruleset for `staging` and `main`. The list below states its settings.
-6. Set `LINT_CMD` and `TEST_CMD` in `.githooks/pre-commit`.
-7. Set `CHECK_CMD` in `.githooks/pre-push`.
-8. Put `git config core.hooksPath .githooks` in the project's install step.
+4. Add a ruleset for `staging` and `main`. The list below states its settings.
+5. Set `LINT_CMD` and `TEST_CMD` in `.githooks/pre-commit`.
+6. Set `CHECK_CMD` in `.githooks/pre-push`.
+7. Put `git config core.hooksPath .githooks` in the project's install step.
+
+The workflow holds the Hawky base URL as a literal. Do not move it into a repository
+variable. The comment in `.github/workflows/hawky.yml` states the reason.
 
 Each clone also needs `git config core.hooksPath .githooks` once, unless the install
 step runs it.
