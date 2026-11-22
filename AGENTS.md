@@ -233,7 +233,9 @@ Follow these steps for each issue.
 3. Open a pull request that targets `staging`.
 4. Wait for the required checks: `gh pr checks <number> --watch --required`.
    `staging` requires `Review`.
-5. When all the required checks pass, squash-merge the pull request on GitHub.
+5. When all the required checks pass, squash-merge the pull request on GitHub. If
+   the branch conflicts with `staging`, the Conflicts subsection below states the
+   steps.
 6. Fetch `origin`. Fast-forward the local `staging` from `origin/staging` with
    `git pull --ff-only`.
 7. Remove the task worktree. The Worktrees section above states how.
@@ -254,6 +256,38 @@ on the new head.
 Write the pull-request title in the form `<type>: <summary> (#<issue>)`. In the body,
 state what changed, why it changed and how you tested it. A release pull request
 uses the title `Release vX.Y.Z` instead.
+
+### Conflicts between pull requests
+
+Two task pull requests can change the same lines. After the first one merges, the
+second one conflicts with `staging`. The agent that owns the second pull request
+resolves the conflict. The pull request that merged first does not change.
+
+Before you merge, check the merge state:
+
+    gh pr view <number> --json mergeable,mergeStateStatus
+
+If `mergeable` is `UNKNOWN`, GitHub has not computed it yet. Wait a few seconds and
+check again. If `mergeable` is `CONFLICTING`, update the branch with these steps:
+
+1. Fetch `origin`.
+2. Merge `origin/staging` into the task branch:
+   `git merge --no-ff --no-commit origin/staging`.
+3. Resolve each conflict. Keep the change from `staging` and the change from your
+   branch.
+4. Commit the merge with `git commit --no-edit`. The pre-commit hook runs lint and the
+   tests.
+5. Push the branch. The pre-push hook runs the slower checks.
+6. Wait for the required checks on the new head. Then merge the pull request.
+
+Use a merge, not a rebase. A merge does not rewrite the pushed branch, so it needs no
+force push. The squash merge then keeps the merge commit out of `staging`.
+
+Do not use a plain `git merge`. Without `--no-commit`, git makes the commit itself, and
+the pre-commit hook does not run.
+
+If you cannot keep both changes, do not choose one of them. Stop, and tell the user
+which lines conflict.
 
 ## Branch cleanup after a merge
 
