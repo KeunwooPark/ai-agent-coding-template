@@ -83,6 +83,13 @@ Each task starts from one GitHub issue.
 - If you abandon an issue, write a comment on it. State what you found and why you
   stopped. Then remove the `in-progress` label.
 
+GitHub applies `Closes` only to a pull request that targets the default branch. So
+`staging` must be the default branch. If the issue stays open after the merge, close
+it with `gh issue close <number>`.
+
+A release pull request is the one exception to these rules. It has no issue of its
+own. The Releases section below states its steps.
+
 ### Claim an issue
 
 All agents use the same GitHub account, so an assignee does not show which agent owns
@@ -95,7 +102,8 @@ Before you claim an issue, check that nobody owns it:
     git worktree list
 
 If the issue has the `in-progress` label, choose a different issue. If a branch or a
-worktree for the issue exists, choose a different issue.
+worktree for the issue exists, choose a different issue. If an open issue blocks it,
+choose a different issue. The next subsection states how to check.
 
 If nobody owns the issue, claim it:
 
@@ -122,12 +130,27 @@ holds the claim. Continue only when the user confirms.
 
 After the merge, remove the label: `gh issue edit <number> --remove-label in-progress`.
 
-GitHub applies `Closes` only to a pull request that targets the default branch. So
-`staging` must be the default branch. If the issue stays open after the merge, close
-it with `gh issue close <number>`.
+### Dependencies between issues
 
-A release pull request is the one exception to these rules. It has no issue of its
-own. The Releases section below states its steps.
+An issue depends on a different issue when it needs that issue's change. Record the
+dependency with the GitHub "blocked by" relation:
+
+    gh issue edit <number> --add-blocked-by <other-number>
+
+- If you create an issue that needs the change from an open issue, record the
+  dependency at once.
+- If you find a dependency during the work, record it. Then abandon the issue with
+  the steps above, and tell the user.
+- Do not start an issue while an issue that blocks it is still open. Choose a
+  different issue.
+- After a blocking issue closes, fetch `origin` before you create the worktree. The
+  new branch then holds the change from the blocking issue.
+
+This command prints the open issues that block an issue. An empty list means that
+nothing blocks it:
+
+    gh issue view <number> --json blockedBy \
+      --jq '[.blockedBy.nodes[] | select(.state == "OPEN") | .number]'
 
 ## Branches
 
