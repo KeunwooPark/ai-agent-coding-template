@@ -79,8 +79,48 @@ Each task starts from one GitHub issue.
   issue for it. Do not fix it in the current branch.
 - Put `Closes #<number>` in the pull-request body. GitHub then closes the issue at
   the merge into `staging`.
+- Claim the issue before you create its worktree. The next subsection states how.
 - If you abandon an issue, write a comment on it. State what you found and why you
-  stopped.
+  stopped. Then remove the `in-progress` label.
+
+### Claim an issue
+
+All agents use the same GitHub account, so an assignee does not show which agent owns
+an issue. The `in-progress` label and a claim comment show it instead.
+
+Before you claim an issue, check that nobody owns it:
+
+    gh issue view <number> --json labels,comments
+    git ls-remote --heads origin "*/<number>-*"
+    git worktree list
+
+If the issue has the `in-progress` label, choose a different issue. If a branch or a
+worktree for the issue exists, choose a different issue.
+
+If nobody owns the issue, claim it:
+
+    gh issue edit <number> --add-label in-progress
+    gh issue comment <number> --body "Claimed. Branch: <branch>."
+
+Then create the worktree, and push the new branch to `origin` at once. The remote
+branch shows the claim to agents on other machines.
+
+Two agents can check the same issue at the same time. So read the comments again after
+you claim. If an earlier claim comment names a different branch, the other agent owns
+the issue. Then do these steps:
+
+1. Write a comment: `Withdrawn. Branch: <branch>.`
+2. Remove your worktree, and delete your branch on `origin` and in the local checkout.
+3. Choose a different issue.
+
+Do not delete a comment. All agents use one account, so `gh issue comment
+--delete-last` can delete the comment of a different agent. Do not remove the label,
+because it belongs to the other agent's claim.
+
+If the user asks you to take an issue that has a claim, tell the user which branch
+holds the claim. Continue only when the user confirms.
+
+After the merge, remove the label: `gh issue edit <number> --remove-label in-progress`.
 
 GitHub applies `Closes` only to a pull request that targets the default branch. So
 `staging` must be the default branch. If the issue stays open after the merge, close
@@ -176,6 +216,7 @@ Follow these steps for each issue.
 7. Remove the task worktree. The Worktrees section above states how.
 8. Delete the task branch on `origin` and in the local checkout. The next section
    states the steps.
+9. Remove the `in-progress` label from the issue.
 
 Merge a task pull request when all its required checks pass. You do not need a
 request from the user. If the user asks you to hold a pull request, do not merge it.
@@ -317,6 +358,8 @@ then gives `main` and `staging` one common history.
 6. Put `git config core.hooksPath .githooks` in the project's install step.
 7. Run `/cluedoc init` after the project has its first code. The command writes the
    first papers to `.cluedoc/`. It also adds a sync block to `AGENTS.md`.
+8. If the `in-progress` label does not exist, create it:
+   `gh label create in-progress --color FBCA04`.
 
 The template itself holds no `.cluedoc/` papers. Papers about the template would be
 wrong for each new repository.
