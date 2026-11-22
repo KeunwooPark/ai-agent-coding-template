@@ -1,0 +1,306 @@
+# AGENTS.md
+
+Agent instructions for this repository.
+
+## Writing style
+
+Write in ASD Simplified Technical English (ASD-STE100). Follow these rules.
+
+1. Use one word for one meaning. Use the same term for the same thing everywhere.
+2. Keep a procedural sentence to 20 words or fewer. Keep a descriptive sentence to
+   25 words or fewer.
+3. Give one instruction in each sentence. Use the imperative for an instruction:
+   `Run the tests`.
+4. Use the active voice. Name who or what does the action.
+5. Use the simple tenses only: present, past and future.
+6. Do not use an `-ing` word as a noun or as a verb. A technical name is an exception.
+7. Keep a paragraph to six sentences or fewer. Keep each paragraph to one topic.
+8. Write the warning or the condition before the instruction that it applies to.
+9. Keep a technical name as it is. Code identifiers, file paths and command names do
+   not change.
+
+This style applies to:
+
+- a chat reply to the user;
+- a commit message, a pull-request body, an issue body and an issue comment;
+- a code comment and a docstring;
+- documentation in this repository.
+
+This style does not apply to:
+
+- a prompt that the product sends to a model. A prompt is product behaviour, and a
+  change to one is a product change.
+- quoted text, a transcript, code or a log. Quote each one exactly.
+
+Do not rewrite existing text in bulk. Apply the style to text that you write or edit.
+
+ASD supplies the full ASD-STE100 dictionary on request, and you cannot check every
+word against it. Apply the rules above. Apply the principle of the dictionary as well:
+one word for one meaning, and the simplest common word.
+
+### Check your own text before you send it
+
+The rules above are complete. A miss happens because nobody checks, not because a
+rule is absent. So read your own draft once against this list before you send it.
+Check a chat reply as well. You write more chat replies than any other text.
+
+These four patterns carry most of the misses. Each one has a repair.
+
+| Look for | Rule | Repair |
+| --- | --- | --- |
+| `is`, `was`, `are` or `were` beside a past participle: "is needed", "was built" | 4 | Name the actor: "the build needs no change" |
+| `is` or `are` beside an `-ing` word: "you are seeing", "stops being sent" | 5 | Use the simple present: "you see" |
+| an `-ing` word after a preposition: "before answering", "worth naming" | 6 | Use a clause: "before I answered" |
+| a condition after the instruction that it applies to: "do X, on the condition that Y" | 8 | Put the condition first: "If Y, do X." |
+
+Two more checks need a count, not a pattern.
+
+- Count the words in your longest sentence. A procedural sentence takes 20 words and
+  a descriptive sentence takes 25.
+- Give each sentence a subject and a verb. A fragment is not shorter English. It is
+  incomplete English.
+
+A heading, a table cell and a list item hold a phrase. The rules above govern a
+sentence.
+
+Rule 6 exempts a technical name. Find the name in the code before you claim the
+exemption.
+
+## Issues
+
+Each task starts from one GitHub issue.
+
+- If the user asks for work that has no issue, create the issue first with
+  `gh issue create`. Tell the user the issue number.
+- Read the issue and its comments before you start.
+- If the issue does not state what "done" means, ask the user before you write code.
+- Own one issue at a time. The Worktrees section below states the limits.
+- Keep the change inside the scope of the issue. If you find other work, open a new
+  issue for it. Do not fix it in the current branch.
+- Put `Closes #<number>` in the pull-request body. GitHub then closes the issue at
+  the merge into `staging`.
+- If you abandon an issue, write a comment on it. State what you found and why you
+  stopped.
+
+GitHub applies `Closes` only to a pull request that targets the default branch. So
+`staging` must be the default branch. If the issue stays open after the merge, close
+it with `gh issue close <number>`.
+
+A release pull request is the one exception to these rules. It has no issue of its
+own. The Releases section below states its steps.
+
+## Branches
+
+This repository uses two long-lived branches.
+
+| Branch | Holds | Takes changes from |
+| --- | --- | --- |
+| `staging` | the integrated work for the next release | task branches, through pull requests |
+| `main` | the released code | `staging`, through a release pull request |
+
+`staging` is the default branch. A ruleset protects both branches after the setup at
+the end of this file. A protected branch takes a change only through a GitHub pull
+request. Treat any other branch that a ruleset protects the same way.
+
+- Do not merge a task branch into a protected branch in the local checkout.
+- Do not commit a task change onto a protected branch.
+- Keep each local protected branch equal to its remote tracking branch.
+
+Create each task branch from `origin/staging`. Name the branch
+`<type>/<issue>-<slug>`, for example `fix/42-empty-login`. Use one of these types:
+`feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
+
+A hotfix branch is the one exception. It starts from `origin/main` and uses the type
+`hotfix`. The Hotfix section below states its steps.
+
+## Worktrees
+
+- Use exactly one worktree and one pull request for each issue that you own.
+- Do not put two issues in one worktree. Do not put two issues in one pull request.
+- Work on one issue at a time. Merge the current issue's pull request before you
+  create the next worktree.
+- Other agents work on other issues at the same time, each in its own worktree. A
+  worktree that another agent owns does not block you.
+- Create a task worktree inside this repository at `.worktrees/<task>`. Do not create
+  a sibling directory, and do not use a global worktree directory.
+- Keep `.worktrees/` in `.gitignore`. A nested worktree then does not appear in
+  repository status.
+- After you merge or abandon a task, check that its worktree is clean. Remove the
+  worktree with `git worktree remove`. Prune the stale worktree metadata.
+- Remove the worktree before you delete its branch. A worktree holds its branch
+  checked out, and git refuses to delete such a branch.
+- Delete the task branch after the merge. The Branch cleanup section below states the
+  steps.
+
+These commands create a worktree for issue 42:
+
+    git fetch origin
+    git worktree add -b fix/42-empty-login .worktrees/42-empty-login origin/staging
+
+## Git hooks
+
+The repository tracks its hooks in `.githooks/`. Each clone must point git at that
+directory once:
+
+    git config core.hooksPath .githooks
+
+If the project has a package manager, put that command in its install step. For
+example, use the `prepare` script in `package.json`.
+
+- `pre-commit` runs lint and the tests. It reads `LINT_CMD` and `TEST_CMD`.
+- `pre-push` runs the slower checks, such as the build and the typecheck. It reads
+  `CHECK_CMD`.
+- `check-hooks` runs first in each hook. It checks that git can run both hooks.
+
+Each hook file sets its own commands. If a command is empty, the hook prints a
+warning and checks nothing. Tell the user when you see that warning.
+
+Git skips a missing or non-executable hook silently and exits 0. So a hook cannot
+report its own absence. `check-hooks` checks each hook in the index instead.
+
+Do not bypass a hook with `--no-verify`. No GitHub check repeats the lint, the tests
+or the typecheck.
+
+## Pull requests
+
+Follow these steps for each issue.
+
+1. Commit the work on the task branch. The pre-commit hook runs lint and the tests.
+2. Push the task branch to `origin`. The pre-push hook runs the slower checks.
+3. Open a pull request that targets `staging`.
+4. Wait for the required checks. `staging` requires `Review`.
+5. When the user asks for a merge, squash-merge the pull request on GitHub.
+6. Fetch `origin`. Fast-forward the local `staging` from `origin/staging` with
+   `git pull --ff-only`.
+7. Remove the task worktree. The Worktrees section above states how.
+8. Delete the task branch on `origin` and in the local checkout. The next section
+   states the steps.
+
+"Open a pull request" and "merge a pull request" are two separate requests. Open one
+when you finish the work. Merge one only when the user asks for a merge.
+
+If a check fails, do not merge. Fix the branch, push it again, and wait for the checks
+on the new head.
+
+Write the pull-request title in the form `<type>: <summary> (#<issue>)`. In the body,
+state what changed, why it changed and how you tested it. A release pull request
+uses the title `Release vX.Y.Z` instead.
+
+## Branch cleanup after a merge
+
+A merged task branch holds no work that the protected branch lacks. Delete the branch
+on `origin`, and delete it in the local checkout. The repository then keeps one branch
+for each open task.
+
+A squash merge does not put the branch's own commits into `staging`. `git branch -d`
+reads that history and refuses the deletion. So confirm the merge first, and then
+force the local deletion.
+
+    gh pr view <number> --json state,mergedAt
+    git push origin --delete <branch>
+    git branch -D <branch>
+    git fetch --prune
+
+If the state is not `MERGED`, keep the branch. Tell the user what you found.
+
+If the user asks you to keep a branch, keep it. This section covers the task branch
+that you own. Do not delete a branch that another agent or another task owns.
+
+## Releases
+
+A release moves the work on `staging` to `main` and gives it a version.
+
+Use semantic versions: `vMAJOR.MINOR.PATCH`.
+
+- Increase `MAJOR` for a change that breaks a public interface.
+- Increase `MINOR` for a new feature that keeps compatibility.
+- Increase `PATCH` for a fix only.
+
+Do not start a release on your own decision. Start one only when the user asks.
+
+Follow these steps for each release.
+
+1. Fetch `origin`. Read the changes since the last tag:
+   `git log --oneline <last-tag>..origin/staging`. If no tag exists, use
+   `git log --oneline origin/main..origin/staging`.
+2. Propose the next version to the user. State the reason for the increase.
+3. If the project stores the version in a file, change it on a task branch. Merge
+   that branch into `staging` with the normal pull-request steps.
+4. Open a pull request from `staging` to `main`. Use the title `Release vX.Y.Z`.
+5. In the body, list the changes in three groups: added, changed and fixed.
+6. Wait for the required checks.
+7. When the user asks for the merge, merge with a merge commit. Do not squash.
+8. Fetch `origin`. Fast-forward the local `main` with `git pull --ff-only`.
+9. Tag the merge commit and push the tag.
+10. Create the GitHub release from the tag.
+
+A merge commit keeps the `staging` commits in `main`. A squash merge makes `main`
+and `staging` diverge, and the next release pull request then shows old changes.
+
+These commands do steps 9 and 10. The first command prints the SHA of the merge
+commit. Tag that SHA, not `origin/main`, because `origin/main` can move after the
+merge.
+
+    gh pr view <number> --json mergeCommit --jq .mergeCommit.oid
+    git tag -a vX.Y.Z <sha> -m "Release vX.Y.Z"
+    git push origin vX.Y.Z
+    gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <notes-file>
+
+The `Review` check reads the full release diff again. A large release can take
+several minutes.
+
+A workflow on `main` or on a `v*` tag can deploy or publish the release. If a deploy
+fails, tell the user. Do not move or delete a pushed tag without the user's approval.
+
+### Hotfix
+
+A hotfix repairs `main` before the next normal release.
+
+1. Create the task branch from `origin/main`. Name it `hotfix/<issue>-<slug>`.
+2. Open a pull request that targets `main`.
+3. When the user asks for the merge, squash-merge it. Then tag a `PATCH` release.
+4. Open a second pull request from `main` to `staging`. Use the title
+   `Merge hotfix vX.Y.Z into staging`.
+5. When the user asks for the merge, merge it with a merge commit. Do not squash.
+
+Step 5 puts the hotfix commit itself into `staging`. A squash there makes `main` and
+`staging` diverge.
+
+## Continuous integration
+
+The `Hawky` workflow in `.github/workflows/hawky.yml` reviews each pull request. Its
+job name is `Review`, and the ruleset on `staging` and `main` requires it.
+`.github/hawky.yml` holds the rest of the review settings.
+
+If Hawky fails on an incomplete review, do not lower the gate. Read
+`.github/hawky.yml` for the reason.
+
+## Setup for a new repository
+
+A repository made from this template needs these steps once. Until they are complete,
+the rules above about protected branches and hooks do not hold.
+
+The template's default branch is `staging`, and GitHub copies only that branch by
+default. Do not select "Include all branches" when you create the repository. Step 1
+then gives `main` and `staging` one common history.
+
+1. If `main` does not exist, create it from `staging`. Push it to `origin`.
+2. If `staging` is not the default branch, run
+   `gh repo edit --default-branch staging`.
+3. Add the secret `HAWKY_API_KEY`: `gh secret set HAWKY_API_KEY`.
+4. Add the variable `HAWKY_BASE_URL`: `gh variable set HAWKY_BASE_URL`.
+5. Add a ruleset for `staging` and `main`. The list below states its settings.
+6. Set `LINT_CMD` and `TEST_CMD` in `.githooks/pre-commit`.
+7. Set `CHECK_CMD` in `.githooks/pre-push`.
+8. Put `git config core.hooksPath .githooks` in the project's install step.
+
+Each clone also needs `git config core.hooksPath .githooks` once, unless the install
+step runs it.
+
+Give the ruleset these settings:
+
+- Require a pull request before a merge.
+- Require the `Review` status check.
+- Allow the squash method and the merge-commit method.
+- Do not require an up-to-date branch. After each release, `main` holds a merge
+  commit that `staging` lacks.
