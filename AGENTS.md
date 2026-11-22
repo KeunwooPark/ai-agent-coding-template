@@ -275,6 +275,25 @@ job name is `Review`, and the ruleset on `staging` and `main` requires it.
 If Hawky fails on an incomplete review, do not lower the gate. Read
 `.github/hawky.yml` for the reason.
 
+## Skills
+
+The repository tracks its agent skills in `.claude/skills/`.
+
+| Skill | Source | Version |
+| --- | --- | --- |
+| `cluedoc` | [KeunwooPark/cluedoc](https://github.com/KeunwooPark/cluedoc) | tag `v1.1.0` |
+
+The `cluedoc` skill writes feature documentation, the papers, into `.cluedoc/`. Each
+skill directory holds an exact copy of the upstream `SKILL.md`. Do not edit the copy.
+A local edit is lost at the next update.
+
+To update `cluedoc`, open an issue first. Then copy the file from the new tag:
+
+    gh api "repos/KeunwooPark/cluedoc/contents/SKILL.md?ref=<tag>" --jq .content \
+      | base64 -d > .claude/skills/cluedoc/SKILL.md
+
+Change the version in the table above in the same commit.
+
 ## Setup for a new repository
 
 A repository made from this template needs these steps once. Until they are complete,
@@ -291,6 +310,11 @@ then gives `main` and `staging` one common history.
 4. Set `LINT_CMD` and `TEST_CMD` in `.githooks/pre-commit`.
 5. Set `CHECK_CMD` in `.githooks/pre-push`.
 6. Put `git config core.hooksPath .githooks` in the project's install step.
+7. Run `/cluedoc init` after the project has its first code. The command writes the
+   first papers to `.cluedoc/`. It also adds a sync block to `AGENTS.md`.
+
+The template itself holds no `.cluedoc/` papers. Papers about the template would be
+wrong for each new repository.
 
 `HAWKY_API_KEY` is an organization secret in `KontextMachine`, so a new repository
 needs no secret of its own. If the `Review` check fails without a key, tell the user.
