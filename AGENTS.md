@@ -74,7 +74,8 @@ Each task starts from one GitHub issue.
   `gh issue create`. Tell the user the issue number.
 - Read the issue and its comments before you start.
 - If the issue does not state what "done" means, ask the user before you write code.
-- Own one issue at a time. The Worktrees section below states the limits.
+- Own one issue at a time. The Worktrees section below states the limits. A parent
+  agent is the one exception. The Sub-agents section below states its limits.
 - Keep the change inside the scope of the issue. If you find other work, open a new
   issue for it. Do not fix it in the current branch.
 - Put `Closes #<number>` in the pull-request body. GitHub then closes the issue at
@@ -181,7 +182,7 @@ A hotfix branch is the one exception. It starts from `origin/main` and uses the 
 - Use exactly one worktree and one pull request for each issue that you own.
 - Do not put two issues in one worktree. Do not put two issues in one pull request.
 - Work on one issue at a time. Merge the current issue's pull request before you
-  create the next worktree.
+  create the next worktree. A parent agent is the one exception.
 - Other agents work on other issues at the same time, each in its own worktree. A
   worktree that another agent owns does not block you.
 - Create a task worktree inside this repository at `.worktrees/<task>`. Do not create
@@ -245,6 +246,7 @@ Follow these steps for each issue.
 
 Merge a task pull request when all its required checks pass. You do not need a
 request from the user. If the user asks you to hold a pull request, do not merge it.
+If you are a sub-agent, do not merge. The parent agent merges each pull request.
 
 This rule applies only to a task pull request that targets `staging`. A release pull
 request and the two hotfix pull requests are not task pull requests. Merge each one
@@ -261,7 +263,8 @@ uses the title `Release vX.Y.Z` instead.
 
 Two task pull requests can change the same lines. After the first one merges, the
 second one conflicts with `staging`. The agent that owns the second pull request
-resolves the conflict. The pull request that merged first does not change.
+resolves the conflict. For a sub-agent's pull request, the parent agent resolves it.
+The pull request that merged first does not change.
 
 Before you merge, check the merge state:
 
@@ -308,6 +311,55 @@ If the state is not `MERGED`, keep the branch. Tell the user what you found.
 
 If the user asks you to keep a branch, keep it. This section covers the task branch
 that you own. Do not delete a branch that another agent or another task owns.
+
+## Sub-agents
+
+A parent agent can run sub-agents on independent issues in parallel. Each sub-agent
+works on one issue. The parent agent claims each issue, merges each pull request and
+does the cleanup.
+
+The parent agent owns each issue that its sub-agents work on. So the rule "one issue
+at a time" does not apply to the parent agent. It applies to each sub-agent.
+
+### The parent agent
+
+1. Choose independent issues. Each issue has no `in-progress` label and no open
+   blocker.
+2. Do not choose two issues that probably change the same file.
+3. Claim each issue, and create its worktree under `.worktrees/`. The Claim
+   subsection above states how.
+4. Start one sub-agent for each issue. Give it the issue number, the branch and the
+   absolute path of the worktree.
+5. Run no more than three sub-agents at a time.
+6. Wait for each sub-agent to end. Read its report.
+7. Merge the pull requests one at a time. Before each merge, check the merge state.
+   The Conflicts subsection above states how.
+8. After each merge, do steps 6 to 9 of the Pull requests section.
+
+- If a pull request conflicts after an earlier merge, resolve the conflict yourself in
+  its worktree. The sub-agent has ended, so it cannot resolve it.
+- If a sub-agent reports a question for the user, ask the user. Then continue the
+  issue yourself, or start a new sub-agent with the answer.
+- If a sub-agent fails or stops, read its worktree and its branch. Then continue the
+  issue yourself, abandon it, or ask the user.
+- Before you end, check that no worktree, branch or `in-progress` label of your
+  issues remains. Leave the ones that the user asked you to keep.
+
+### A sub-agent
+
+- Work only on the issue that the parent agent gives you.
+- Work only in the worktree that the parent agent gives you. Do not create a worktree.
+- Do not claim an issue. The parent agent claimed it.
+- Commit, push and open the pull request. Then wait for the required checks.
+- If a check fails, fix the branch and push it again.
+- Do not merge the pull request. The parent agent merges it.
+- Do not remove the worktree, the branch or the label. The parent agent does the
+  cleanup.
+- Do not ask the user. If you need a decision from the user, stop. Report the question
+  to the parent agent.
+
+End with a report to the parent agent. State the pull-request number, the result of
+the required checks, and each open question.
 
 ## Releases
 

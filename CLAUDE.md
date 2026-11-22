@@ -24,3 +24,24 @@ Add Claude-specific instructions below the import, not in AGENTS.md.
 - If the hook did not run, run its commands by hand.
 - The same rules apply to the pre-push hook. A push that returns at once possibly did
   not run it.
+
+### Sub-agents
+
+The Sub-agents section of `AGENTS.md` states the roles. These rules apply to the
+`Agent` tool.
+
+- Do not set `isolation: "worktree"` on the `Agent` tool. It creates the worktree in
+  `.claude/worktrees/`, and it can start the branch from `main`, not from
+  `origin/staging`.
+- That option also changes `core.hooksPath` to an absolute path, and it does not
+  change the value back. `check-hooks` then fails at the next commit. If you see that
+  failure, run `git config core.hooksPath .githooks`.
+- Create each worktree yourself with `git worktree add`, as the Worktrees section
+  states. Put its absolute path in the prompt of the sub-agent.
+- Tell the sub-agent to run each command in that path. A sub-agent's shell starts in
+  the primary checkout, not in the worktree.
+- Give the sub-agent the `AGENTS.md` rules for a sub-agent. It does not see your
+  conversation.
+- Run each sub-agent in the background. The harness tells you when a sub-agent ends.
+  Do not poll its output file.
+- If the work of a sub-agent goes wrong, stop the sub-agent with `TaskStop`.
