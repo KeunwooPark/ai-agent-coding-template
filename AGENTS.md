@@ -168,16 +168,21 @@ Follow these steps for each issue.
 1. Commit the work on the task branch. The pre-commit hook runs lint and the tests.
 2. Push the task branch to `origin`. The pre-push hook runs the slower checks.
 3. Open a pull request that targets `staging`.
-4. Wait for the required checks. `staging` requires `Review`.
-5. When the user asks for a merge, squash-merge the pull request on GitHub.
+4. Wait for the required checks: `gh pr checks <number> --watch --required`.
+   `staging` requires `Review`.
+5. When all the required checks pass, squash-merge the pull request on GitHub.
 6. Fetch `origin`. Fast-forward the local `staging` from `origin/staging` with
    `git pull --ff-only`.
 7. Remove the task worktree. The Worktrees section above states how.
 8. Delete the task branch on `origin` and in the local checkout. The next section
    states the steps.
 
-"Open a pull request" and "merge a pull request" are two separate requests. Open one
-when you finish the work. Merge one only when the user asks for a merge.
+Merge a task pull request when all its required checks pass. You do not need a
+request from the user. If the user asks you to hold a pull request, do not merge it.
+
+This rule applies only to a task pull request that targets `staging`. A release pull
+request and the two hotfix pull requests are not task pull requests. Merge each one
+only when the user asks for the merge.
 
 If a check fails, do not merge. Fix the branch, push it again, and wait for the checks
 on the new head.
