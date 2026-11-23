@@ -82,7 +82,7 @@ Each task starts from one GitHub issue.
   the merge into `staging`.
 - Claim the issue before you create its worktree. The next subsection states how.
 - If you abandon an issue, write a comment on it. State what you found and why you
-  stopped. Then remove the `in-progress` label.
+  stopped. Then release the claim. The next subsection states how.
 
 GitHub applies `Closes` only to a pull request that targets the default branch. So
 `staging` must be the default branch. If the issue stays open after the merge, close
@@ -94,42 +94,57 @@ own. The Releases section below states its steps.
 ### Claim an issue
 
 All agents use the same GitHub account, so an assignee does not show which agent owns
-an issue. The `in-progress` label and a claim comment show it instead.
+an issue. A claim ref on `origin` shows it instead: `refs/claims/<number>`. Each issue
+has one claim ref, and only one agent can create it.
 
 Before you claim an issue, check that nobody owns it:
 
-    gh issue view <number> --json labels,comments
+    gh issue view <number> --json labels
+    git ls-remote origin "refs/claims/<number>"
     git ls-remote --heads origin "*/<number>-*"
     git worktree list
 
-If the issue has the `in-progress` label, choose a different issue. If a branch or a
-worktree for the issue exists, choose a different issue. If an open issue blocks it,
-choose a different issue. The next subsection states how to check.
+If the claim ref or the `in-progress` label exists, choose a different issue. If a
+branch or a worktree for the issue exists, choose a different issue. If an open issue
+blocks it, choose a different issue. The next subsection states how to check.
 
-If nobody owns the issue, claim it:
+If nobody owns the issue, create the claim ref:
 
-    gh issue edit <number> --add-label in-progress
-    gh issue comment <number> --body "Claimed. Branch: <branch>."
+    git fetch origin
+    claim=$(git commit-tree "origin/staging^{tree}" -p origin/staging \
+      -m "Claim #<number>. Branch: <branch>.")
+    git push origin --force-with-lease=refs/claims/<number>: \
+      "$claim:refs/claims/<number>"
 
-Then create the worktree, and push the new branch to `origin` at once. The remote
-branch shows the claim to agents on other machines.
+The empty value after `refs/claims/<number>:` tells GitHub to create the ref only if
+it does not exist. Two agents can push at the same moment, and GitHub accepts only one
+push. Each agent pushes its own commit, so the second push cannot match the first.
 
-Two agents can check the same issue at the same time. So read the comments again after
-you claim. If an earlier claim comment names a different branch, the other agent owns
-the issue. Then do these steps:
+If the push fails, a different agent owns the issue. Choose a different issue. Change
+nothing on the issue, because the claim belongs to the other agent.
 
-1. Write a comment: `Withdrawn. Branch: <branch>.`
-2. Remove your worktree, and delete your branch on `origin` and in the local checkout.
-3. Choose a different issue.
+If the push succeeds, you own the issue. Then do these steps:
 
-Do not delete a comment. All agents use one account, so `gh issue comment
---delete-last` can delete the comment of a different agent. Do not remove the label,
-because it belongs to the other agent's claim.
+1. Add the label: `gh issue edit <number> --add-label in-progress`.
+2. Write a comment: `gh issue comment <number> --body "Claimed. Branch: <branch>."`
+3. Create the worktree, and push the new branch to `origin`.
+
+The label and the comment show the claim in the GitHub UI. The claim ref is the lock.
+
+This command shows which branch holds a claim:
+
+    git fetch origin "refs/claims/<number>" && git log -1 --format=%s FETCH_HEAD
 
 If the user asks you to take an issue that has a claim, tell the user which branch
 holds the claim. Continue only when the user confirms.
 
-After the merge, remove the label: `gh issue edit <number> --remove-label in-progress`.
+If a claim ref has no branch on `origin` and no open pull request, the claim is
+possibly stale. Tell the user. Do not delete a claim ref that you did not create.
+
+After the merge, or when you abandon the issue, release the claim:
+
+    git push origin --delete "refs/claims/<number>"
+    gh issue edit <number> --remove-label in-progress
 
 ### Dependencies between issues
 
@@ -242,7 +257,8 @@ Follow these steps for each issue.
 7. Remove the task worktree. The Worktrees section above states how.
 8. Delete the task branch on `origin` and in the local checkout. The next section
    states the steps.
-9. Remove the `in-progress` label from the issue.
+9. Release the claim: delete the claim ref, and remove the `in-progress` label. The
+   Claim subsection above states the commands.
 
 Merge a task pull request when all its required checks pass. You do not need a
 request from the user. If the user asks you to hold a pull request, do not merge it.
@@ -342,8 +358,8 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
   issue yourself, or start a new sub-agent with the answer.
 - If a sub-agent fails or stops, read its worktree and its branch. Then continue the
   issue yourself, abandon it, or ask the user.
-- Before you end, check that no worktree, branch or `in-progress` label of your
-  issues remains. Leave the ones that the user asked you to keep.
+- Before you end, check that no worktree, branch, claim ref or `in-progress` label of
+  your issues remains. Leave the ones that the user asked you to keep.
 
 ### A sub-agent
 
