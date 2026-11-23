@@ -13,10 +13,15 @@
 # whole batch. A smaller batch splits the work and drops nothing.
 max_chars_per_batch: 20000
 
-# Hawky looks for defects in code. Prose fills its output budget and has no
-# logic to check. This list states in the open what Hawky does not review.
-exclude:
-  - "**/*.md"
+# Do not add an `exclude` list. An agent merges a pull request when the checks
+# pass. A file that Hawky skips then merges with no review. A filter by file type
+# cannot work either, because no list holds every text file type. Markdown, for
+# example, holds the agent rules of this repository.
+#
+# The built-in list stays on. It skips lockfiles, generated code, minified
+# output and binaries. These files hold no logic to review, and a large one can
+# fill a batch.
+exclude_defaults: true
 
 # Do not set `max_files`. It caps how many files Hawky reviews and drops the
 # rest. A large change then passes while Hawky did not read part of it. Batch
