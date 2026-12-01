@@ -360,6 +360,7 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
   issue yourself, abandon it, or ask the user.
 - Before you end, check that no worktree, branch, claim ref or `in-progress` label of
   your issues remains. Leave the ones that the user asked you to keep.
+- Before you end, check that no background process of a sub-agent still runs.
 
 ### A sub-agent
 
@@ -373,6 +374,12 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
   cleanup.
 - Do not ask the user. If you need a decision from the user, stop. Report the question
   to the parent agent.
+- Do not write a loop that waits for a background command. If your tool tells you
+  when the command ends, wait for that notice. Otherwise, wait on the process ID of
+  the command.
+- Do not use `pgrep -f` to wait for a process. Its pattern also matches the shell
+  that runs it.
+- Before you send your report, stop each background process that you started.
 
 End with a report to the parent agent. State the pull-request number, the result of
 the required checks, and each open question.
@@ -464,6 +471,49 @@ To update `cluedoc`, open an issue first. Then copy the file from the new tag:
       | base64 -d > .claude/skills/cluedoc/SKILL.md
 
 Change the version in the table above in the same commit.
+
+## Claude Code
+
+These rules apply only to Claude Code. Other agents can skip this section.
+
+Claude Code reads `CLAUDE.md` and does not read `AGENTS.md`. So `CLAUDE.md` holds
+only the import `@AGENTS.md`. Put each Claude Code rule in this section, not in
+`CLAUDE.md`.
+
+- Create a task worktree with `git worktree add .worktrees/<task>`. Enter it by path.
+- The `EnterWorktree` tool defaults to `.claude/worktrees/`, and the worktree policy
+  forbids that directory. Use the tool only with an explicit `path` argument that
+  points at a worktree under `.worktrees/`.
+- The pre-commit hook runs lint and the full test suite, and it can take several
+  minutes. Allow for that time. Do not time the commit out.
+- A commit that returns in seconds possibly did not run the hook. Git skips a missing
+  or non-executable hook silently, and exits 0.
+- Before you trust a fast commit, check that `.githooks/pre-commit` exists and is
+  executable. Check that `git config core.hooksPath` prints `.githooks`.
+- If the hook did not run, run its commands by hand.
+- The same rules apply to the pre-push hook. A push that returns at once possibly did
+  not run it.
+
+### Sub-agents in Claude Code
+
+The Sub-agents section above states the roles. These rules apply to the
+`Agent` tool.
+
+- Do not set `isolation: "worktree"` on the `Agent` tool. It creates the worktree in
+  `.claude/worktrees/`, and it can start the branch from `main`, not from
+  `origin/staging`.
+- That option also changes `core.hooksPath` to an absolute path, and it does not
+  change the value back. `check-hooks` then fails at the next commit. If you see that
+  failure, run `git config core.hooksPath .githooks`.
+- Create each worktree yourself with `git worktree add`, as the Worktrees section
+  states. Put its absolute path in the prompt of the sub-agent.
+- Tell the sub-agent to run each command in that path. A sub-agent's shell starts in
+  the primary checkout, not in the worktree.
+- Give the sub-agent the `AGENTS.md` rules for a sub-agent. It does not see your
+  conversation.
+- Run each sub-agent in the background. The harness tells you when a sub-agent ends.
+  Do not poll its output file.
+- If the work of a sub-agent goes wrong, stop the sub-agent with `TaskStop`.
 
 ## Setup for a new repository
 
