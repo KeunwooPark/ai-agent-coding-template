@@ -217,14 +217,23 @@ you.
 5. Check each finding against the code. A finding is real if its failure scenario can
    occur.
 6. Fix each real finding. Commit the fix.
-7. If you changed the code in step 6, go back to step 2 with a new reviewer agent.
+7. Decide the next step. The next list states how.
 
 Do not give the reviewer your plan, your reasons or your opinion of the change. That
 context makes the review less objective.
 
-Stop after three rounds. If a real finding remains, do not open or merge the pull
-request. If the fix from the third round has no review, do not open or merge the pull
-request. Tell the user. If you are a sub-agent, tell the parent agent.
+After each round, decide from the severity and the trend of the findings. A round count
+alone does not stop you. Do not stop to ask the user about this decision.
+
+- If a finding is a real defect that the change adds, fix it. Then go back to step 2
+  with a new reviewer agent.
+- If each remaining finding is small, or the old code had it already, open a
+  follow-up issue for each one. Then open the pull request and merge it.
+- If each round finds new defects of the same severity, check the design of the
+  change. Then fix the design and start a new round.
+
+A sub-agent makes the same decision. It opens the pull request and reports its
+decision to the parent agent. It does not merge.
 
 Give the reviewer these inputs:
 
@@ -259,8 +268,9 @@ merge. A conflict resolution and a fix for a failed check are two examples. Use 
 same steps with a new reviewer agent. Push each fix before the merge. Update the
 `Review` part of the pull-request body.
 
-In the pull-request body, add a `Review` part. State the number of rounds. List each
-real finding and its fix. List each finding that you rejected, and give the reason.
+In the pull-request body, add a `Review` part. State the number of rounds and the
+reason for your last decision. List each real finding and its fix. List each follow-up
+issue. List each finding that you rejected, and give the reason.
 
 ## Pull requests
 
@@ -283,8 +293,8 @@ Follow these steps for each issue.
 If the user asks you to keep a branch, do not run `scripts/finish-pr`. Do not run it
 for a pull request that another agent or another task owns.
 
-Merge a task pull request when all its required checks pass and its code review
-leaves no real finding. You do not need a request from the user. If the user asks you
+Merge a task pull request when all its required checks pass and the last review
+decision is to merge. You do not need a request from the user. If the user asks you
 to hold a pull request, do not merge it. If you are a sub-agent, do not merge. The
 parent agent merges each pull request.
 
