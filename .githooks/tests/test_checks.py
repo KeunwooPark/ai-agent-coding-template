@@ -4,6 +4,7 @@ Each test builds a temporary repository with a bare `origin` and a stub `gh`.
 The stub logs each call and prints a canned answer. Nothing reaches GitHub.
 """
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -53,6 +54,11 @@ class Repo(unittest.TestCase):
         shutil.copytree(ROOT / ".githooks", self.work / ".githooks",
                         ignore=shutil.ignore_patterns("tests", "__pycache__"))
         shutil.copytree(ROOT / "scripts", self.work / "scripts")
+        # A project sets its own commands in the hooks. Those commands cannot run
+        # in this empty repository, so the copies here clear them.
+        for name in ("pre-commit", "pre-push"):
+            hook = self.work / ".githooks" / name
+            hook.write_text(re.sub(r"^(LINT|TEST|CHECK)_CMD=.*$", r'\1_CMD=""', hook.read_text(), flags=re.M))
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
         (bin_dir / "gh").write_text(GH_STUB)
@@ -182,11 +188,14 @@ class LintProse(Repo):
 
     def test_each_pattern_fails(self):
         for text in ("The file is needed by the build.", "You are seeing the result.",
-                     "Read the file before answering.", " ".join(["word"] * 26) + "."):
+                     "Read the file before answering.", " ".join(["word"] * 26) + ".",
+                     "Merge the pull request, on the condition that the checks pass.",
+                     "Tell the user, if the hook prints a warning."):
             self.assertNotEqual(self.lint_all(text + "\n").returncode, 0, text)
 
     def test_clean_text_code_and_tables_pass(self):
         text = ("Run the tests. Read the warning before you start.\n\n"
+                "If the checks pass, merge the pull request.\n\n"
                 "    the file is needed by the build\n\n"
                 "| is needed | before answering |\n| --- | --- |\n\n"
                 "Use `is_building` as it is.\n")

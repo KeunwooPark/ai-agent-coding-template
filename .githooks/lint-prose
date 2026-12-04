@@ -6,9 +6,10 @@ the sentences that touch an added line. With `--all FILE...`, it checks every
 sentence in each file.
 
 The script finds a sentence longer than 25 words (rule 2), `is` or `are` beside
-a past participle (rule 4) or an `-ing` word (rule 5), and an `-ing` word after
-a preposition (rule 6). It cannot find the other rules, and it cannot tell a
-procedural sentence (limit 20) from a descriptive sentence (limit 25).
+a past participle (rule 4) or an `-ing` word (rule 5), an `-ing` word after a
+preposition (rule 6) and a condition after a comma (rule 8). It cannot find the
+other rules. It cannot tell a procedural sentence (limit 20) from a descriptive
+sentence (limit 25).
 """
 import re
 import subprocess
@@ -39,6 +40,8 @@ PREP_ING = re.compile(
     r"\s+([a-z]+ing)\b",
     re.I,
 )
+# A condition after the instruction that it applies to: "do X, if Y".
+LATE_CONDITION = re.compile(r",\s+(?:on the condition that|provided that|if|unless)\s", re.I)
 LIST_MARK = re.compile(r"^\s{0,3}(?:[-*+]|\d+[.)])\s+")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
@@ -105,6 +108,8 @@ def problems(sentence):
     for match in PROGRESSIVE.finditer(text):
         if match.group(1).lower() not in ING_NOUNS:
             yield f"rule 5: progressive tense '{match.group(0)}'"
+    for match in LATE_CONDITION.finditer(text):
+        yield f"rule 8: condition after the instruction '{match.group(0).strip()}'"
     for match in PREP_ING.finditer(text):
         if match.group(1).lower() not in ING_NOUNS:
             yield f"rule 6: -ing word after a preposition '{match.group(0)}'"

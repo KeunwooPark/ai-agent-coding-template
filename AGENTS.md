@@ -67,7 +67,7 @@ Rule 6 exempts a technical name. Find the name in the code before you claim the
 exemption.
 
 The pre-commit hook runs `.githooks/lint-prose` on the added lines of each staged
-Markdown file. It finds the first three patterns and a sentence longer than 25 words.
+Markdown file. It finds the four patterns and a sentence longer than 25 words.
 It does not check a chat reply, so check that yourself.
 
 ## Issues
@@ -586,8 +586,8 @@ The template itself holds no `.cluedoc/` papers. Papers about the template would
 wrong for each new repository. The template's `README.md` describes the template, so
 it is wrong for each new repository too.
 
-Each clone also needs `git config core.hooksPath .githooks` once, unless the install
-step runs it.
+If the install step does not run `git config core.hooksPath .githooks`, run it once in
+each clone.
 
 Give the ruleset these settings:
 
