@@ -12,7 +12,8 @@ case "$1" in
   *) echo "update-skill: unknown skill '$1'. Use cluedoc or ponytail." >&2; exit 2 ;;
 esac
 cd "$(git rev-parse --show-toplevel)"
-if [ -z "$(gh api "repos/$repo/git/ref/tags/$tag" --jq .ref 2>/dev/null)" ]; then
+# On an error, gh writes the error body to stdout. So test the exit status.
+if ! gh api "repos/$repo/git/ref/tags/$tag" >/dev/null 2>&1; then
   echo "update-skill: $repo has no tag $tag. Nothing changed." >&2
   exit 1
 fi
@@ -22,8 +23,11 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 fetch() {
-  gh api "repos/$repo/contents/$1?ref=$tag" --jq .content | base64 -d > "$2"
-  [ -s "$2" ] || { echo "update-skill: $1 at $tag is empty or missing. Nothing changed." >&2; exit 1; }
+  if ! gh api "repos/$repo/contents/$1?ref=$tag" --jq .content > "$tmp/b64" 2>/dev/null ||
+    ! base64 -d < "$tmp/b64" > "$2" 2>/dev/null || [ ! -s "$2" ]; then
+    echo "update-skill: $1 at $tag is empty or missing. Nothing changed." >&2
+    exit 1
+  fi
 }
 for s in $skills; do
   mkdir -p "$tmp/$s"
@@ -41,6 +45,8 @@ for dir in $dirs; do
   done
 done
 for s in $skills; do
-  sed -i "s/^\(| \`$s\` |.*| \)tag \`[^\`]*\`/\1tag \`$tag\`/" AGENTS.md
+  # A temp file, not sed -i, so that BSD sed works too.
+  sed "s/^\(| \`$s\` |.*| \)tag \`[^\`]*\`/\1tag \`$tag\`/" AGENTS.md > "$tmp/agents"
+  cat "$tmp/agents" > AGENTS.md
 done
 echo "update-skill: $1 is now at $tag. Read each new SKILL.md before you commit it."

@@ -25,6 +25,11 @@ for key, value in answers.items():
     if key in args:
         print(value)
         break
+else:
+    # The real gh writes the error body to stdout and exits 1.
+    if os.environ.get("GH_STRICT"):
+        print('{"message":"Not Found","status":"404"}')
+        sys.exit(1)
 """
 
 
@@ -231,6 +236,7 @@ class UpdateSkill(Repo):
 
     def setUp(self):
         super().setUp()
+        self.env["GH_STRICT"] = "1"
         (self.work / "AGENTS.md").write_text(self.TABLE)
 
     def b64(self, text):
@@ -263,7 +269,9 @@ class UpdateSkill(Repo):
     def test_missing_tag_or_empty_file_changes_nothing(self):
         for answers in ({}, {"git/ref/tags/v2.0.0": "refs/tags/v2.0.0"}):
             self.answer(answers)
-            self.assertNotEqual(self.git("sh scripts/update-skill ponytail v2.0.0").returncode, 0, answers)
+            result = self.git("sh scripts/update-skill ponytail v2.0.0")
+            self.assertNotEqual(result.returncode, 0, answers)
+            self.assertIn("Nothing changed", result.stderr)
             self.assertFalse((self.work / ".claude/skills/ponytail").exists())
             self.assertEqual((self.work / "AGENTS.md").read_text(), self.TABLE)
 
