@@ -438,6 +438,7 @@ A hotfix repairs `main` before the next normal release.
 2. Commit the fix. Then review it. The Code review section states the steps.
 3. Open a pull request that targets `main`.
 4. When the user asks for the merge, squash-merge it. Then tag a `PATCH` release.
+   Then run `scripts/finish-pr <number>`.
 5. Open a second pull request from `main` to `staging`. Use the title
    `Merge hotfix vX.Y.Z into staging`.
 6. When the user asks for the merge, merge it with a merge commit. Do not squash.
