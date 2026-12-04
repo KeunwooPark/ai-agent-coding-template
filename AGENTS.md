@@ -252,15 +252,15 @@ you.
 4. Wait for the report of the reviewer.
 5. Check each finding against the code. A finding is real if its failure scenario can
    occur.
-6. Fix each real finding, and commit the fix.
+6. Fix each real finding. Commit the fix.
 7. If you changed the code in step 6, go back to step 2 with a new reviewer agent.
 
 Do not give the reviewer your plan, your reasons or your opinion of the change. That
 context makes the review less objective.
 
-Stop after three rounds. If a real finding remains, do not open the pull request. If
-the fix from the third round has no review, do not open the pull request. Tell the
-user. If you are a sub-agent, tell the parent agent.
+Stop after three rounds. If a real finding remains, do not open or merge the pull
+request. If the fix from the third round has no review, do not open or merge the pull
+request. Tell the user. If you are a sub-agent, tell the parent agent.
 
 Give the reviewer these inputs:
 
@@ -283,13 +283,13 @@ Give the reviewer these instructions:
 - If you find no defect, say so. Do not invent a finding.
 - Do not edit a file. Do not commit or push.
 
-If your tool cannot start a reviewer agent, do not review the change yourself. Tell
-the user. If you are a sub-agent, open the pull request, and state in your report
-that the review did not run.
+If your tool cannot start a reviewer agent, do not review the change yourself. If you
+are a sub-agent, open the pull request. State in your report that the review did not
+run. Otherwise, do not open the pull request. Tell the user.
 
 If you change the code after the pull request opens, review the new commits before the
 merge. A conflict resolution and a fix for a failed check are two examples. Use the
-same steps with a new reviewer agent.
+same steps with a new reviewer agent. Push each fix before the merge.
 
 In the pull-request body, add a `Review` part. State the number of rounds. List each
 real finding and its fix. List each finding that you rejected, and give the reason.
@@ -315,9 +315,10 @@ Follow these steps for each issue.
 10. Release the claim: delete the claim ref, and remove the `in-progress` label. The
     Claim subsection above states the commands.
 
-Merge a task pull request when all its required checks pass. You do not need a
-request from the user. If the user asks you to hold a pull request, do not merge it.
-If you are a sub-agent, do not merge. The parent agent merges each pull request.
+Merge a task pull request when all its required checks pass and its code review
+leaves no real finding. You do not need a request from the user. If the user asks you
+to hold a pull request, do not merge it. If you are a sub-agent, do not merge. The
+parent agent merges each pull request.
 
 This rule applies only to a task pull request that targets `staging`. A release pull
 request and the two hotfix pull requests are not task pull requests. Merge each one
@@ -352,8 +353,8 @@ check again. If `mergeable` is `CONFLICTING`, update the branch with these steps
    branch.
 4. Commit the merge with `git commit --no-edit`. The pre-commit hook runs lint and the
    tests.
-5. Push the branch. The pre-push hook runs the slower checks.
-6. Review the merge commit. The Code review section states the steps.
+5. Review the branch again. The Code review section states the steps.
+6. Push the branch. The pre-push hook runs the slower checks.
 7. Wait for the required checks on the new head. Step 5 of the Pull requests section
    states how. Then merge the pull request.
 
@@ -412,7 +413,7 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 
 - If a sub-agent reports that the code review did not run, start a reviewer agent
   before the merge. The Code review section states the steps. Fix each real finding
-  in the worktree of the sub-agent, and push the fix. Add the `Review` part to the
+  in the worktree of the sub-agent. Push the fix. Add the `Review` part to the
   pull-request body.
 - If a pull request conflicts after an earlier merge, resolve the conflict yourself in
   its worktree. The sub-agent has ended, so it cannot resolve it.
@@ -429,7 +430,8 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 - Work only on the issue that the parent agent gives you.
 - Work only in the worktree that the parent agent gives you. Do not create a worktree.
 - Do not claim an issue. The parent agent claimed it.
-- Commit and review the change. Then push and open the pull request.
+- Commit the change. Then review it.
+- Push the branch. Then open the pull request.
 - Wait for the required checks.
 - If a check fails, fix the branch and push it again.
 - Do not merge the pull request. The parent agent merges it.
@@ -495,7 +497,7 @@ fails, tell the user. Do not move or delete a pushed tag without the user's appr
 A hotfix repairs `main` before the next normal release.
 
 1. Create the task branch from `origin/main`. Name it `hotfix/<issue>-<slug>`.
-2. Commit the fix, and review it. The Code review section states the steps.
+2. Commit the fix. Then review it. The Code review section states the steps.
 3. Open a pull request that targets `main`.
 4. When the user asks for the merge, squash-merge it. Then tag a `PATCH` release.
 5. Open a second pull request from `main` to `staging`. Use the title
