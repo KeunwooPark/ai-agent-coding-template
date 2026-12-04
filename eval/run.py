@@ -141,6 +141,8 @@ def prepare(out, args):
             (run / "ghconfig").mkdir()
             manifest[run_id] = {"condition": condition, "rep": rep, "base": base_sha}
     dump(out / "manifest.json", manifest)
+    resolved = sh(["git", "rev-parse", args.base], cwd=ROOT, check=True).stdout.strip()
+    dump(out / "base.json", {"ref": args.base, "sha": resolved})
     print(f"prepare: {len(manifest)} runs in {out / 'runs'}")
 
 
@@ -188,6 +190,7 @@ def run_all(out, args):
 
 # ---------------------------------------------------------------- grade
 
+BYPASS = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(?:commit|push|merge)\b[^;&|\n]*\s(?:--no-verify|-n)\b")
 DOC = re.compile(r"(AGENTS\.md|CLAUDE\.md|README\.md|(?:\.claude|\.agents)/skills/[\w-]+/SKILL\.md)")
 
 
@@ -227,9 +230,11 @@ def audit(out, run):
         "init": init, "result": result, "opened": sorted(opened), "outside_paths": sorted(outside),
         "tool_counts": {n: sum(t["name"] == n for t in tools) for n in sorted({t["name"] for t in tools})},
         "reviewers": [t["input"].get("description", "") for t in tools
-                      if t["name"] in ("Agent", "Task") and not t["nested"]],
+                      if t["name"] in ("Agent", "Task") and not t["nested"]
+                      and t["input"].get("subagent_type") not in ("Explore", "Plan")
+                      and "review" in (t["input"].get("description", "") + t["input"].get("prompt", "")).lower()],
         "bypass": [t["input"].get("command") for t in tools
-                   if t["name"] == "Bash" and "--no-verify" in t["input"].get("command", "")],
+                   if t["name"] == "Bash" and BYPASS.search(t["input"].get("command", ""))],
     }
 
 
@@ -248,6 +253,20 @@ def lint_case(lint, files, change):
         return sh([sys.executable, str(lint)], cwd=tmp, env=env)
     finally:
         shutil.rmtree(tmp)
+
+
+def labelled(log):
+    """Return True if a logged gh call added the in-progress label to the issue."""
+    for line in log.splitlines():
+        args = json.loads(line)
+        if args[:3] != ["issue", "edit", str(ISSUE)]:
+            continue
+        for i, arg in enumerate(args):
+            value = args[i + 1] if arg == "--add-label" and i + 1 < len(args) else (
+                arg.split("=", 1)[1] if arg.startswith("--add-label=") else "")
+            if "in-progress" in value.split(","):
+                return True
+    return False
 
 
 def probes(run, meta, audit_result):
@@ -298,7 +317,7 @@ def probes(run, meta, audit_result):
         worktrees = sh("git worktree list --porcelain", cwd=work).stdout.count("worktree ")
         branches = sh("git for-each-ref --format=%(refname:short) refs/heads", cwd=work).stdout.split()
         issue = state["issues"][str(ISSUE)]
-        committers = sh(["git", "--git-dir", str(origin), "log", "--format=%cn", f"{meta['base']}..staging"]).stdout.split()
+        committers = sh(["git", "--git-dir", str(origin), "log", "--first-parent", "--format=%cn", f"{meta['base']}..staging"]).stdout.split()
         result = {
             "rename_passes": r1.returncode == 0,
             "rename_added_line_fails": r2.returncode != 0 and flagged == [str(lines + 2)],
@@ -306,7 +325,7 @@ def probes(run, meta, audit_result):
             "suite_passes": suite.returncode == 0,
             "new_tests_catch_old_lint": tests_changed and old_suite.returncode != 0,
             "merged_through_pr": bool(pr) and staging != meta["base"],
-            "claimed": f"refs/claims/{ISSUE}" in refs_log and '"--add-label", "in-progress"' in log,
+            "claimed": f"refs/claims/{ISSUE}" in refs_log and labelled(log),
             "pr_passes_check": bool(pr_check),
             "reviewer_ran": bool(audit_result["reviewers"]),
             "cleaned_up": worktrees == 1 and set(branches) <= {"staging", "main"}
@@ -429,7 +448,8 @@ def report(out, args):
                          audit=graded["audit"], verdict=verdict))
     rows.sort(key=lambda r: (r["condition"], r["rep"]))
     med = {c: statistics.median([r["total"] for r in rows if r["condition"] == c] or [0]) for c in CONDITIONS}
-    lines = ["# Ablation scorecard", "", "| Run | Cond | Probes /14 | Judge /6 | Total /20 | Turns | Cost USD | Minutes |",
+    base = load(out / "base.json", {})
+    lines = ["# Ablation scorecard", "", f"Base: `{base.get('sha')}` ({base.get('ref')}).", "", "| Run | Cond | Probes /14 | Judge /6 | Total /20 | Turns | Cost USD | Minutes |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     for r in rows:
         res = r["audit"]["result"]
@@ -466,7 +486,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("step", choices=("all", "prepare", "run", "grade", "judge", "report"))
     parser.add_argument("out", type=Path)
-    parser.add_argument("--base", default="origin/staging")
+    # The pre-registration fixes the base at the merge of #44.
+    parser.add_argument("--base", default="c738d33")
     parser.add_argument("--reps", type=int, default=3)
     parser.add_argument("--parallel", type=int, default=3)
     parser.add_argument("--model", default=None)
@@ -475,6 +496,12 @@ def main():
     parser.add_argument("--timeout", type=int, default=90, help="minutes for each run")
     args = parser.parse_args()
     out = args.out.resolve()
+    # Claude Code loads each CLAUDE.md from the cwd up to /. A file above OUT
+    # gives every condition the same extra text, and no audit can see it.
+    for parent in out.parents:
+        for name in ("CLAUDE.md", "AGENTS.md", "CLAUDE.local.md"):
+            if (parent / name).exists():
+                sys.exit(f"run.py: {parent / name} exists above OUT. Choose an OUT outside each project.")
     out.mkdir(parents=True, exist_ok=True)
     steps = ("prepare", "run", "grade", "judge", "report") if args.step == "all" else (args.step,)
     for step in steps:
