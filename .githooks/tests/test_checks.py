@@ -316,11 +316,22 @@ class ClaimIssue(Repo):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Nobody holds the claim", result.stderr)
 
-    def test_claim_push_skips_the_branch_checks(self):
+    def test_claim_skips_check_cmd_and_a_new_commit_runs_it(self):
         hook = self.work / ".githooks/pre-push"
         hook.write_text(hook.read_text().replace('CHECK_CMD=""', 'CHECK_CMD="false"'))
         self.git("git commit -q --no-verify -am x", check=True)
         self.git("git push -q --no-verify origin staging", check=True)
+        result = self.git("sh scripts/claim-issue 7 fix a")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("refs/heads/fix/7-a", self.git("git ls-remote origin", check=True).stdout)
+        tree = self.work / ".worktrees/7-a"
+        self.git("git commit -q --no-verify --allow-empty -m y", cwd=tree, check=True)
+        self.assertNotEqual(self.git("git push -q", cwd=tree).returncode, 0)
+
+    def test_failed_branch_push_removes_the_new_worktree(self):
+        hook = self.tmp / "origin.git/hooks/pre-receive"
+        hook.write_text("#!/bin/sh\n! grep -q refs/heads/fix/\n")
+        hook.chmod(0o755)
         result = self.git("sh scripts/claim-issue 7 fix a")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("refs/claims/7", self.git("git ls-remote origin", check=True).stdout)
