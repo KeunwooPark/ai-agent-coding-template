@@ -193,6 +193,16 @@ class LintProse(Repo):
         result = self.lint_all(text)
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_staged_mode_reads_a_name_with_a_space_or_non_ascii(self):
+        self.git("git checkout -q -b docs/1-a", check=True)
+        for name in ("my doc.md", "caf\u00e9.md"):
+            (self.work / name).write_text("The tests are run.\n")
+        self.git("git add -A", check=True)
+        result = self.git([sys.executable, ".githooks/lint-prose"])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("my doc.md:1", result.stdout)
+        self.assertIn("caf\u00e9.md:1", result.stdout)
+
     def test_staged_mode_checks_only_added_lines(self):
         self.git("git checkout -q -b docs/1-a", check=True)
         (self.work / "doc.md").write_text("The old text was written badly.\n")
@@ -256,6 +266,13 @@ class ClaimIssue(Repo):
         self.assertIn("you hold the claim on #7", result.stderr)
         self.assertFalse((self.work / ".worktrees/7-a").exists())
         self.assertNotIn("fix/7-a", self.git("git branch", check=True).stdout)
+
+    def test_existing_local_branch_stops_the_claim_and_stays(self):
+        self.git("git branch fix/7-a", check=True)
+        result = self.git("sh scripts/claim-issue 7 fix a")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("fix/7-a", self.git("git branch", check=True).stdout)
+        self.assertNotIn("refs/claims/7", self.git("git ls-remote origin", check=True).stdout)
 
     def test_failure_after_the_claim_tells_the_owner(self):
         (self.work / ".worktrees/7-a").mkdir(parents=True)

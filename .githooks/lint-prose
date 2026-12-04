@@ -129,19 +129,17 @@ def git(*args):
 
 def staged():
     """Map each staged Markdown file to the set of its added line numbers."""
-    diff = git("diff", "--cached", "-U0", "--diff-filter=AMR", "--", "*.md")
-    files, path = {}, None
-    for line in diff.splitlines():
-        if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
-            if path and path.startswith(EXEMPT):
-                path = None
-            if path:
-                files[path] = set()
-        elif line.startswith("@@") and path:
-            start, _, length = re.search(r"\+(\d+)(,(\d+))?", line).groups()
-            start, length = int(start), int(length if length is not None else 1)
-            files[path].update(range(start, start + length))
+    names = git("diff", "--cached", "--name-only", "-z", "--diff-filter=AMR", "--", "*.md")
+    files = {}
+    for path in filter(None, names.split("\0")):
+        if path.startswith(EXEMPT):
+            continue
+        files[path] = set()
+        for line in git("diff", "--cached", "-U0", "--", path).splitlines():
+            if line.startswith("@@"):
+                start, _, length = re.search(r"\+(\d+)(,(\d+))?", line).groups()
+                start, length = int(start), int(length if length is not None else 1)
+                files[path].update(range(start, start + length))
     return files
 
 
