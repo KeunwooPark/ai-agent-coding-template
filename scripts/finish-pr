@@ -9,10 +9,10 @@ set -e
 [ $# -eq 1 ] || { sed -n '3p' "$0" >&2; exit 2; }
 top=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
 cd "$top"
-info=$(gh pr view "$1" --json state,headRefName,baseRefName \
-  --jq '[.state, .headRefName, .baseRefName] | join(" ")')
+info=$(gh pr view "$1" --json state,headRefName,baseRefName,headRefOid \
+  --jq '[.state, .headRefName, .baseRefName, .headRefOid] | join(" ")')
 set -- "$1" $info
-state=$2 branch=$3 base=$4
+state=$2 branch=$3 base=$4 head=$5
 [ "$state" = MERGED ] || { echo "finish-pr: #$1 is $state, not MERGED. Keep the branch." >&2; exit 1; }
 . .githooks/branch-name
 if ! valid_branch "$branch"; then
@@ -39,6 +39,11 @@ if [ -n "$dir" ]; then
   git worktree remove "$dir"
 fi
 git worktree prune
+local_head=$(git rev-parse --verify --quiet "refs/heads/$branch" || true)
+if [ -n "$local_head" ] && [ "$local_head" != "$head" ]; then
+  echo "finish-pr: local $branch holds commits that the pull request does not. Keep the branch." >&2
+  exit 1
+fi
 if [ -n "$(git ls-remote --heads origin "$branch")" ]; then
   git push -q origin --delete "$branch"
 fi

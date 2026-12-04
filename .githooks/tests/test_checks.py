@@ -75,6 +75,9 @@ class Repo(unittest.TestCase):
     def git(self, cmd, cwd=None, **kw):
         return run(cmd, cwd or self.work, env=self.env, **kw)
 
+    def head(self, branch):
+        return self.git(f"git rev-parse {branch}", check=True).stdout.strip()
+
     def gh_calls(self):
         return self.log.read_text() if self.log.exists() else ""
 
@@ -238,6 +241,26 @@ class ClaimIssue(Repo):
             self.assertNotEqual(self.git("sh scripts/claim-issue 7 fix a").returncode, 0, answers)
         self.assertNotIn("refs/claims", self.git("git ls-remote origin", check=True).stdout)
 
+    def test_failed_push_is_not_a_lost_race(self):
+        hook = self.tmp / "origin.git/hooks/pre-receive"
+        hook.write_text("#!/bin/sh\n! grep -q refs/claims/\n")
+        hook.chmod(0o755)
+        result = self.git("sh scripts/claim-issue 7 fix a")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Nobody holds the claim", result.stderr)
+
+    def test_claim_push_skips_the_branch_checks(self):
+        hook = self.work / ".githooks/pre-push"
+        hook.write_text(hook.read_text().replace('CHECK_CMD=""', 'CHECK_CMD="false"'))
+        self.git("git commit -q --no-verify -am x", check=True)
+        self.git("git push -q --no-verify origin staging", check=True)
+        result = self.git("sh scripts/claim-issue 7 fix a")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("refs/claims/7", self.git("git ls-remote origin", check=True).stdout)
+        self.assertIn("you hold the claim on #7", result.stderr)
+        self.assertFalse((self.work / ".worktrees/7-a").exists())
+        self.assertNotIn("fix/7-a", self.git("git branch", check=True).stdout)
+
     def test_failure_after_the_claim_tells_the_owner(self):
         (self.work / ".worktrees/7-a").mkdir(parents=True)
         (self.work / ".worktrees/7-a/x").write_text("x")
@@ -249,7 +272,7 @@ class ClaimIssue(Repo):
 class FinishPr(Repo):
     def test_merged_pr_cleans_up_everything(self):
         self.git("sh scripts/claim-issue 7 fix a", check=True)
-        self.answer({"--json state,headRefName": "MERGED fix/7-a staging",
+        self.answer({"--json state,headRefName": f"MERGED fix/7-a staging {self.head('fix/7-a')}",
                      "--json state --jq": "OPEN"})
         result = self.git("sh scripts/finish-pr 9")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -269,11 +292,20 @@ class FinishPr(Repo):
         self.assertIn("refs/heads/main", heads)
         self.assertIn("refs/heads/staging", heads)
 
+    def test_unpushed_commit_keeps_the_branch(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        pushed = self.head("fix/7-a")
+        self.git("git commit -q --no-verify --allow-empty -m fix", cwd=self.work / ".worktrees/7-a", check=True)
+        self.answer({"--json state,headRefName": f"MERGED fix/7-a staging {pushed}"})
+        result = self.git("sh scripts/finish-pr 9")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("fix/7-a", self.git("git branch", check=True).stdout)
+
     def test_open_pr_or_dirty_worktree_keeps_the_branch(self):
         self.git("sh scripts/claim-issue 7 fix a", check=True)
-        self.answer({"--json state,headRefName": "OPEN fix/7-a staging"})
+        self.answer({"--json state,headRefName": f"OPEN fix/7-a staging {self.head('fix/7-a')}"})
         self.assertNotEqual(self.git("sh scripts/finish-pr 9").returncode, 0)
-        self.answer({"--json state,headRefName": "MERGED fix/7-a staging"})
+        self.answer({"--json state,headRefName": f"MERGED fix/7-a staging {self.head('fix/7-a')}"})
         (self.work / ".worktrees/7-a/new.txt").write_text("x")
         self.assertNotEqual(self.git("sh scripts/finish-pr 9").returncode, 0)
         self.assertIn("refs/heads/fix/7-a", self.git("git ls-remote origin", check=True).stdout)

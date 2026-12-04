@@ -36,10 +36,19 @@ git fetch -q origin
 claim=$(git commit-tree "origin/$base^{tree}" -p "origin/$base" -m "Claim #$issue. Branch: $branch.")
 # The empty value after the colon makes the push create the ref only if it does
 # not exist. So only one of two agents that push at the same moment succeeds.
-git push -q origin --force-with-lease="refs/claims/$issue:" "$claim:refs/claims/$issue" ||
+if ! git push -q origin --force-with-lease="refs/claims/$issue:" "$claim:refs/claims/$issue"; then
+  [ -z "$(git ls-remote origin "refs/claims/$issue")" ] &&
+    { echo "claim-issue: the push of the claim ref failed. Nobody holds the claim." >&2; exit 1; }
   stop "a different agent claimed #$issue first. Change nothing on the issue."
+fi
 
-trap 'echo "claim-issue: you hold the claim on #$issue. Fix the error, run scripts/release-claim $issue, then run this script again." >&2' EXIT
+# If a later step fails, remove what this run created, and keep only the claim.
+undo() {
+  git worktree remove --force "$dir" 2>/dev/null || true
+  git branch -D "$branch" >/dev/null 2>&1 || true
+  echo "claim-issue: you hold the claim on #$issue. Fix the error, run scripts/release-claim $issue, then run this script again." >&2
+}
+trap undo EXIT
 gh issue edit "$issue" --add-label in-progress >/dev/null
 gh issue comment "$issue" --body "Claimed. Branch: $branch." >/dev/null
 git worktree add -q -b "$branch" "$dir" "origin/$base"

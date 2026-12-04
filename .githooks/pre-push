@@ -11,9 +11,11 @@ set -e
 input=$(cat)
 printf '%s\n' "$input" | sh .githooks/check-push
 
-# A push that only deletes remote refs carries no new revision to check.
+# Check only a push that sends a new revision to a branch. A deletion, a tag and
+# a claim ref carry no code to check.
 zero=0000000000000000000000000000000000000000
-if ! printf '%s\n' "$input" | awk -v z="$zero" '$2 != "" && $2 != z { f = 1 } END { exit !f }'; then
+if ! printf '%s\n' "$input" |
+  awk -v z="$zero" '$2 != "" && $2 != z && $3 ~ /^refs\/heads\// { f = 1 } END { exit !f }'; then
   exit 0
 fi
 
