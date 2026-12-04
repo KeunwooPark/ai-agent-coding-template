@@ -637,7 +637,8 @@ then gives `main` and `staging` one common history.
 1. If `main` does not exist, create it from `staging`. Push it to `origin`.
 2. If `staging` is not the default branch, run
    `gh repo edit --default-branch staging`.
-3. Add a ruleset for `staging` and `main`. The list below states its settings.
+3. Add a ruleset for `staging` and `main`. The list below states its settings. Then
+   check that GitHub applies it. The text after the list states how.
 4. Set `LINT_CMD` and `TEST_CMD` in `.githooks/pre-commit`.
 5. Set `CHECK_CMD` in `.githooks/pre-push`.
 6. Put `git config core.hooksPath .githooks` in the project's install step.
@@ -661,3 +662,13 @@ Give the ruleset these settings:
 - Allow the squash method and the merge-commit method.
 - Do not require an up-to-date branch. After each release, `main` holds a merge
   commit that `staging` lacks.
+
+GitHub applies a ruleset to a private repository only on a paid plan. On a free plan,
+the ruleset has no effect, and nothing protects `staging` and `main`. After step 3,
+check the rules that GitHub applies to each branch:
+
+    gh api "repos/{owner}/{repo}/rules/branches/staging" --jq '[.[].type]'
+    gh api "repos/{owner}/{repo}/rules/branches/main" --jq '[.[].type]'
+
+If a command fails or prints `[]`, the ruleset has no effect. Stop, and tell the user.
+The user can make the repository public or move to a paid plan.
