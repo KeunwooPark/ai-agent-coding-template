@@ -257,8 +257,9 @@ see its own wrong assumptions. So a fresh reviewer agent reviews the change, not
 Do not give the reviewer your plan, your reasons or your opinion of the change. That
 context makes the review less objective.
 
-Stop after three rounds. If a real finding remains, do not open the pull request. Tell
-the user. If you are a sub-agent, tell the parent agent.
+Stop after three rounds. If a real finding remains, do not open the pull request. If
+the fix from the third round has no review, do not open the pull request. Tell the
+user. If you are a sub-agent, tell the parent agent.
 
 Give the reviewer these inputs:
 
@@ -402,8 +403,9 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
    The Conflicts subsection above states how.
 8. After each merge, do steps 7 to 10 of the Pull requests section.
 
-- If a sub-agent reports that the code review did not run, run it yourself before the
-  merge. Fix each real finding in its worktree.
+- If a sub-agent reports that the code review did not run, start a reviewer agent
+  before the merge. The Code review section states the steps. Fix each real finding
+  in the worktree of the sub-agent.
 - If a pull request conflicts after an earlier merge, resolve the conflict yourself in
   its worktree. The sub-agent has ended, so it cannot resolve it.
 - If a sub-agent reports a question for the user, ask the user. Then continue the
@@ -485,13 +487,14 @@ fails, tell the user. Do not move or delete a pushed tag without the user's appr
 A hotfix repairs `main` before the next normal release.
 
 1. Create the task branch from `origin/main`. Name it `hotfix/<issue>-<slug>`.
-2. Open a pull request that targets `main`.
-3. When the user asks for the merge, squash-merge it. Then tag a `PATCH` release.
-4. Open a second pull request from `main` to `staging`. Use the title
+2. Commit the fix, and review it. The Code review section states the steps.
+3. Open a pull request that targets `main`.
+4. When the user asks for the merge, squash-merge it. Then tag a `PATCH` release.
+5. Open a second pull request from `main` to `staging`. Use the title
    `Merge hotfix vX.Y.Z into staging`.
-5. When the user asks for the merge, merge it with a merge commit. Do not squash.
+6. When the user asks for the merge, merge it with a merge commit. Do not squash.
 
-Step 5 puts the hotfix commit itself into `staging`. A squash there makes `main` and
+Step 6 puts the hotfix commit itself into `staging`. A squash there makes `main` and
 `staging` diverge.
 
 ## Skills
@@ -565,7 +568,8 @@ agent.
 - Do not use `subagent_type: "fork"`. A fork gets your conversation, so its review is
   not objective.
 - Do not set `isolation` on the reviewer. The reviewer reads the task worktree.
-- Run the reviewer in the foreground. The next step needs its report.
+- Wait for the report of the reviewer before you continue. If the harness runs the
+  reviewer in the background, wait for its notice. Do not poll its output file.
 - If a sub-agent has no `Agent` tool, it cannot start a reviewer. The Code review
   section states what to do then.
 
