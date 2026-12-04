@@ -218,24 +218,10 @@ you.
    occur.
 6. Sort each real finding: a defect that the change adds, or a defect that the old
    code had already.
-7. Decide the next step. Use the first item in the next list that matches.
+7. Decide the next step. The text after the reviewer instructions states how.
 
 Do not give the reviewer your plan, your reasons or your opinion of the change. That
 context makes the review less objective.
-
-After each round, decide from the severity and the trend of the findings. A round count
-alone does not stop you. Do not stop to ask the user about this decision.
-
-- If each real finding is small, or the old code had it already, open a follow-up
-  issue for each one. Do not fix it in the current branch. Then open the pull
-  request. Merge it as the Pull requests section states.
-- If each round finds new defects of the same severity, check the design of the
-  change. Fix the design, commit the fix and go back to step 2.
-- If the change adds a real defect that is not small, fix it. Commit the fix. Then
-  go back to step 2 with a new reviewer agent.
-
-A sub-agent makes the same decision. It opens the pull request and reports its
-decision to the parent agent. It does not merge.
 
 Give the reviewer these inputs:
 
@@ -260,6 +246,24 @@ Give the reviewer these instructions:
 - Do not report a finding that has no failure scenario.
 - If you find no defect, say so. Do not invent a finding.
 - Do not edit a file. Do not commit or push.
+
+After each round, decide from the severity and the trend of the findings. A round count
+alone does not stop you. Do not stop to ask the user about this decision. Use the
+first item in the next list that matches.
+
+- If each real finding is small, or the old code had it already, open a follow-up
+  issue for each one. Do not fix it in the current branch. Then open the pull
+  request. Merge it as the Pull requests section states.
+- If each round finds new defects of the same severity, check the design of the
+  change. Fix the design, commit the fix and go back to step 2.
+- If the change adds a real defect that is not small, fix it. Commit the fix. Then
+  go back to step 2 with a new reviewer agent.
+
+In each round, open a follow-up issue for each small finding and each old finding,
+whichever item applies.
+
+A sub-agent makes the same decision. It opens the pull request and reports its
+decision to the parent agent. It does not merge.
 
 If your tool cannot start a reviewer agent, do not review the change yourself. If you
 are a sub-agent, open the pull request. State in your report that the review did not

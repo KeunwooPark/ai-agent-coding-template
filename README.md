@@ -26,7 +26,8 @@ issue -> claim -> worktree -> code -> review -> pull request -> staging -> relea
 1. You open an issue, or you ask an agent for the work. The agent then opens the issue.
 2. The agent claims the issue and creates a worktree from `origin/staging`.
 3. The agent writes the code. The pre-commit hook runs lint and the tests.
-4. A fresh reviewer agent reviews the change. The agent fixes each real finding.
+4. A fresh reviewer agent reviews the change. The agent fixes each real defect that
+   the change adds, and it opens a follow-up issue for each small or old finding.
 5. The agent opens a pull request to `staging` and merges it.
 6. When you ask for a release, an agent opens a release pull request from `staging`
    to `main`.
