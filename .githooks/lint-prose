@@ -144,8 +144,9 @@ def staged():
         path = paths[-1]
         if not path.endswith(".md") or path.startswith(EXEMPT):
             continue
-        # Nobody checked text in an exempt directory. If it moves out, check all of it.
-        if paths[0].startswith(EXEMPT):
+        # Nobody checked text in an exempt directory or in a file that is not
+        # Markdown. If such text moves into a checked file, check all of it.
+        if paths[0].startswith(EXEMPT) or not paths[0].endswith(".md"):
             paths = [path]
         files[path] = set()
         diff = git("--literal-pathspecs", "diff", "--cached", "-M", "-U0", "--", *paths)

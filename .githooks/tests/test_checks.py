@@ -240,6 +240,13 @@ class LintProse(Repo):
         result = self.git([sys.executable, ".githooks/lint-prose"])
         self.assertIn("a.md:1", result.stdout)
 
+    def test_staged_mode_checks_all_text_of_a_file_renamed_to_markdown(self):
+        self.git("git checkout -q -b docs/1-a", check=True)
+        (self.work / "notes.txt").write_text("The tests are run.\n")
+        self.git("git add -A && git commit -q --no-verify -m a", check=True)
+        self.git("git mv notes.txt notes.md", check=True)
+        self.assertIn("notes.md:1", self.git([sys.executable, ".githooks/lint-prose"]).stdout)
+
     def test_staged_mode_reads_a_glob_name_literally(self):
         self.git("git checkout -q -b docs/1-a", check=True)
         (self.work / "a.md").write_text("The old text was written badly.\n")
