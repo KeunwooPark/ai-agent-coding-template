@@ -386,6 +386,17 @@ class FinishPr(Repo):
         result = self.git("sh scripts/finish-pr 9")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_merged_hotfix_pr_into_main_cleans_up(self):
+        self.git("git push -q --no-verify origin staging:main", check=True)
+        self.git("sh scripts/claim-issue 7 hotfix a", check=True)
+        self.answer({"--json state,headRefName": f"MERGED hotfix/7-a main {self.head('hotfix/7-a')}",
+                     "--json state --jq": "OPEN"})
+        result = self.git("sh scripts/finish-pr 9")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("7-a", self.git("git ls-remote origin", check=True).stdout)
+        self.assertFalse((self.work / ".worktrees/7-a").exists())
+        self.assertIn("issue close 7", self.gh_calls())
+
     def test_open_pr_or_dirty_worktree_keeps_the_branch(self):
         self.git("sh scripts/claim-issue 7 fix a", check=True)
         self.answer({"--json state,headRefName": f"OPEN fix/7-a staging {self.head('fix/7-a')}"})
