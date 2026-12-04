@@ -39,8 +39,10 @@ claim=$(git commit-tree "origin/$base^{tree}" -p "origin/$base" -m "Claim #$issu
 git push -q origin --force-with-lease="refs/claims/$issue:" "$claim:refs/claims/$issue" ||
   stop "a different agent claimed #$issue first. Change nothing on the issue."
 
+trap 'echo "claim-issue: you hold the claim on #$issue. Fix the error, run scripts/release-claim $issue, then run this script again." >&2' EXIT
 gh issue edit "$issue" --add-label in-progress >/dev/null
 gh issue comment "$issue" --body "Claimed. Branch: $branch." >/dev/null
 git worktree add -q -b "$branch" "$dir" "origin/$base"
 git -C "$dir" push -q -u origin "$branch"
+trap - EXIT
 echo "$top/$dir"

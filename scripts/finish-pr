@@ -14,6 +14,11 @@ info=$(gh pr view "$1" --json state,headRefName,baseRefName \
 set -- "$1" $info
 state=$2 branch=$3 base=$4
 [ "$state" = MERGED ] || { echo "finish-pr: #$1 is $state, not MERGED. Keep the branch." >&2; exit 1; }
+. .githooks/branch-name
+if ! valid_branch "$branch"; then
+  echo "finish-pr: '$branch' is not a task branch. Do not delete it." >&2
+  exit 1
+fi
 rest=${branch#*/}
 issue=${rest%%-*}
 

@@ -101,6 +101,10 @@ class CheckPush(Repo):
         for name in ("my-branch", "fix/a-b", "feature/1-a", "fix/1-A"):
             self.assertNotEqual(self.check(f"refs/heads/x {'a' * 40} refs/heads/{name} {ZERO}").returncode, 0, name)
 
+    def test_deletion_of_protected_branch_fails(self):
+        for name in ("main", "staging"):
+            self.assertNotEqual(self.check(f"(delete) {ZERO} refs/heads/{name} {'b' * 40}").returncode, 0)
+
     def test_update_of_protected_branch_fails(self):
         self.assertNotEqual(self.check(f"refs/heads/x {'a' * 40} refs/heads/main {'b' * 40}").returncode, 0)
 
@@ -128,6 +132,10 @@ class CheckPr(unittest.TestCase):
 
     def test_valid_task_pr_passes(self):
         self.assertEqual(self.check("fix: handle an empty login (#42)", "fix/42-empty-login").returncode, 0)
+
+    def test_crlf_body_passes(self):
+        body = self.BODY.replace("\n", "\r\n")
+        self.assertEqual(self.check("fix: h (#42)", "fix/42-x", body=body).returncode, 0)
 
     def test_valid_release_and_hotfix_merge_pass(self):
         self.assertEqual(self.check("Release v1.2.3", "staging", "main", "").returncode, 0)
@@ -230,6 +238,13 @@ class ClaimIssue(Repo):
             self.assertNotEqual(self.git("sh scripts/claim-issue 7 fix a").returncode, 0, answers)
         self.assertNotIn("refs/claims", self.git("git ls-remote origin", check=True).stdout)
 
+    def test_failure_after_the_claim_tells_the_owner(self):
+        (self.work / ".worktrees/7-a").mkdir(parents=True)
+        (self.work / ".worktrees/7-a/x").write_text("x")
+        result = self.git("sh scripts/claim-issue 7 fix a")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("you hold the claim on #7", result.stderr)
+
 
 class FinishPr(Repo):
     def test_merged_pr_cleans_up_everything(self):
@@ -244,6 +259,15 @@ class FinishPr(Repo):
         calls = self.gh_calls()
         self.assertIn("--remove-label in-progress", calls)
         self.assertIn("issue close 7", calls)
+
+    def test_release_or_hotfix_merge_pr_keeps_the_protected_branch(self):
+        self.git("git push -q origin staging:main", check=True)
+        for answer in ("MERGED main staging", "MERGED staging main"):
+            self.answer({"--json state,headRefName": answer})
+            self.assertNotEqual(self.git("sh scripts/finish-pr 9").returncode, 0, answer)
+        heads = self.git("git ls-remote --heads origin", check=True).stdout
+        self.assertIn("refs/heads/main", heads)
+        self.assertIn("refs/heads/staging", heads)
 
     def test_open_pr_or_dirty_worktree_keeps_the_branch(self):
         self.git("sh scripts/claim-issue 7 fix a", check=True)

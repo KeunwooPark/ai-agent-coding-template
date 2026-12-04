@@ -110,6 +110,8 @@ choose a different issue, and change nothing on it.
 
 If the user asks you to take an issue that has a claim, tell the user which branch
 holds the claim. The script prints that branch. Continue only when the user confirms.
+Then ask the user to release the old claim and delete its branch. After that, run the
+script.
 
 If a claim ref has no branch on `origin` and no open pull request, the claim is
 possibly stale. Tell the user. Do not delete a claim ref that you did not create.
