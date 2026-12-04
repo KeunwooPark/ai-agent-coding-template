@@ -240,6 +240,17 @@ report its own absence. `check-hooks` checks each hook in the index instead.
 Do not bypass a hook with `--no-verify`. No GitHub check repeats the lint, the tests
 or the typecheck.
 
+## Coding
+
+Follow the `ponytail` skill for each coding task. The skill asks for the smallest
+change that solves the full task.
+
+- If your agent does not load skills, read `.agents/skills/ponytail/SKILL.md`. Follow
+  its rules.
+- If `ponytail` conflicts with a rule in this file, the rule in this file wins.
+- The Writing style section governs each reply, comment and document. `ponytail` does
+  not change it.
+
 ## Code review
 
 Review each change before you open its pull request. The author of a change does not
@@ -275,11 +286,14 @@ Give the reviewer these instructions:
 - Run each command in the worktree path.
 - Read the issue and its comments with `gh issue view <number> --comments`.
 - Read the diff, the code around it and `AGENTS.md`.
+- Review with the `ponytail-review` skill. If your agent does not load skills, read
+  `.agents/skills/ponytail-review/SKILL.md`. Follow its method and its report format.
+- If the skill conflicts with this list, this list wins.
 - Look for a bug, a gap between the change and the issue, a broken `AGENTS.md` rule
   and a missing test.
 - For each finding, report the file, the line, the defect and a concrete failure
   scenario.
-- Do not report a finding that has no failure scenario. Mark a minor issue as a nit.
+- Do not report a finding that has no failure scenario.
 - If you find no defect, say so. Do not invent a finding.
 - Do not edit a file. Do not commit or push.
 
@@ -510,20 +524,47 @@ Step 6 puts the hotfix commit itself into `staging`. A squash there makes `main`
 
 ## Skills
 
-The repository tracks its agent skills in `.claude/skills/`.
+The repository tracks its agent skills in two directories. Claude Code reads
+`.claude/skills/`. Codex, Cline and other agents read `.agents/skills/`.
 
-| Skill | Source | Version |
-| --- | --- | --- |
-| `cluedoc` | [KeunwooPark/cluedoc](https://github.com/KeunwooPark/cluedoc) | tag `v1.1.0` |
+| Skill | Source | Version | Directories |
+| --- | --- | --- | --- |
+| `cluedoc` | [KeunwooPark/cluedoc](https://github.com/KeunwooPark/cluedoc) | tag `v1.1.0` | `.claude/skills/` |
+| `ponytail` | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | tag `v5.3.3` | both |
+| `ponytail-review` | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | tag `v5.3.3` | both |
 
-The `cluedoc` skill writes feature documentation, the papers, into `.cluedoc/`. Each
-skill directory holds an exact copy of the upstream `SKILL.md`. Do not edit the copy.
-A local edit is lost at the next update.
+The `cluedoc` skill writes feature documentation, the papers, into `.cluedoc/`. The
+Coding section and the Code review section state how agents use the `ponytail`
+skills.
+
+Each skill directory holds an exact copy of the upstream `SKILL.md`. Do not edit the
+copy. A local edit is lost at the next update. A `ponytail` skill directory also holds
+the upstream MIT `LICENSE`. Keep it with the copy.
 
 To update `cluedoc`, open an issue first. Then copy the file from the new tag:
 
     gh api "repos/KeunwooPark/cluedoc/contents/SKILL.md?ref=<tag>" --jq .content \
       | base64 -d > .claude/skills/cluedoc/SKILL.md
+
+To update the `ponytail` skills, open an issue first. Check that the new tag exists.
+A wrong tag empties each file that the loop below writes.
+
+    gh api "repos/DietrichGebert/ponytail/git/ref/tags/<tag>" --jq .ref
+
+Then copy the files from the new tag into both directories:
+
+    for dir in .claude/skills .agents/skills; do
+      for s in ponytail ponytail-review; do
+        mkdir -p "$dir/$s"
+        gh api "repos/DietrichGebert/ponytail/contents/skills/$s/SKILL.md?ref=<tag>" \
+          --jq .content | base64 -d > "$dir/$s/SKILL.md"
+        gh api "repos/DietrichGebert/ponytail/contents/LICENSE?ref=<tag>" \
+          --jq .content | base64 -d > "$dir/$s/LICENSE"
+      done
+    done
+
+Read the new `SKILL.md` files before you commit them. An agent follows each rule in
+them.
 
 Change the version in the table above in the same commit.
 
