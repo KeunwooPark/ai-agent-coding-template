@@ -216,8 +216,9 @@ you.
 4. Wait for the report of the reviewer.
 5. Check each finding against the code. A finding is real if its failure scenario can
    occur.
-6. Fix each real finding. Commit the fix.
-7. Decide the next step. The next list states how.
+6. Sort each real finding: a defect that the change adds, or a defect that the old
+   code had already.
+7. Decide the next step. Use the first item in the next list that matches.
 
 Do not give the reviewer your plan, your reasons or your opinion of the change. That
 context makes the review less objective.
@@ -225,12 +226,13 @@ context makes the review less objective.
 After each round, decide from the severity and the trend of the findings. A round count
 alone does not stop you. Do not stop to ask the user about this decision.
 
-- If a finding is a real defect that the change adds, fix it. Then go back to step 2
-  with a new reviewer agent.
-- If each remaining finding is small, or the old code had it already, open a
-  follow-up issue for each one. Then open the pull request and merge it.
+- If each real finding is small, or the old code had it already, open a follow-up
+  issue for each one. Do not fix it in the current branch. Then open the pull
+  request. Merge it as the Pull requests section states.
 - If each round finds new defects of the same severity, check the design of the
-  change. Then fix the design and start a new round.
+  change. Fix the design, commit the fix and go back to step 2.
+- If the change adds a real defect that is not small, fix it. Commit the fix. Then
+  go back to step 2 with a new reviewer agent.
 
 A sub-agent makes the same decision. It opens the pull request and reports its
 decision to the parent agent. It does not merge.
