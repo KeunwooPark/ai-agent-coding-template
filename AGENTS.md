@@ -289,7 +289,8 @@ run. Otherwise, do not open the pull request. Tell the user.
 
 If you change the code after the pull request opens, review the new commits before the
 merge. A conflict resolution and a fix for a failed check are two examples. Use the
-same steps with a new reviewer agent. Push each fix before the merge.
+same steps with a new reviewer agent. Push each fix before the merge. Update the
+`Review` part of the pull-request body.
 
 In the pull-request body, add a `Review` part. State the number of rounds. List each
 real finding and its fix. List each finding that you rejected, and give the reason.
@@ -303,7 +304,7 @@ Follow these steps for each issue.
 3. Push the task branch to `origin`. The pre-push hook runs the slower checks.
 4. Open a pull request that targets `staging`.
 5. Wait for the required checks: `gh pr checks <number> --watch --required`. If
-   the command reports no required checks, go to the next step.
+   the command reports no required checks, continue. No check is then required.
 6. When all the required checks pass, squash-merge the pull request on GitHub. If
    the branch conflicts with `staging`, the Conflicts subsection below states the
    steps.
@@ -324,8 +325,8 @@ This rule applies only to a task pull request that targets `staging`. A release 
 request and the two hotfix pull requests are not task pull requests. Merge each one
 only when the user asks for the merge.
 
-If a check fails, do not merge. Fix the branch, push it again, and wait for the checks
-on the new head.
+If a check fails, do not merge. Fix the branch. Review the fix, as the Code review
+section states. Push the branch again, and wait for the checks on the new head.
 
 Write the pull-request title in the form `<type>: <summary> (#<issue>)`. In the body,
 state what changed, why it changed and how you tested it. Add the `Review` part that
@@ -433,7 +434,7 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 - Commit the change. Then review it.
 - Push the branch. Then open the pull request.
 - Wait for the required checks.
-- If a check fails, fix the branch and push it again.
+- If a check fails, fix the branch. Review the fix. Then push the branch again.
 - Do not merge the pull request. The parent agent merges it.
 - Do not remove the worktree, the branch or the label. The parent agent does the
   cleanup.
