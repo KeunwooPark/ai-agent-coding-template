@@ -243,7 +243,8 @@ or the typecheck.
 ## Code review
 
 Review each change before you open its pull request. The author of a change does not
-see its own wrong assumptions. So a fresh reviewer agent reviews the change, not you.
+see the wrong assumptions in it. So a fresh reviewer agent reviews the change, not
+you.
 
 1. Commit the work on the task branch.
 2. Start a new reviewer agent. Do not reuse an agent that saw your work.
@@ -286,6 +287,10 @@ If your tool cannot start a reviewer agent, do not review the change yourself. T
 the user. If you are a sub-agent, open the pull request, and state in your report
 that the review did not run.
 
+If you change the code after the pull request opens, review the new commits before the
+merge. A conflict resolution and a fix for a failed check are two examples. Use the
+same steps with a new reviewer agent.
+
 In the pull-request body, add a `Review` part. State the number of rounds. List each
 real finding and its fix. List each finding that you rejected, and give the reason.
 
@@ -323,8 +328,8 @@ on the new head.
 
 Write the pull-request title in the form `<type>: <summary> (#<issue>)`. In the body,
 state what changed, why it changed and how you tested it. Add the `Review` part that
-the Code review section states. A release pull request
-uses the title `Release vX.Y.Z` instead.
+the Code review section states. A release pull request uses the title
+`Release vX.Y.Z` instead.
 
 ### Conflicts between pull requests
 
@@ -348,7 +353,9 @@ check again. If `mergeable` is `CONFLICTING`, update the branch with these steps
 4. Commit the merge with `git commit --no-edit`. The pre-commit hook runs lint and the
    tests.
 5. Push the branch. The pre-push hook runs the slower checks.
-6. Wait for the required checks on the new head. Then merge the pull request.
+6. Review the merge commit. The Code review section states the steps.
+7. Wait for the required checks on the new head. Step 5 of the Pull requests section
+   states how. Then merge the pull request.
 
 Use a merge, not a rebase. A merge does not rewrite the pushed branch, so it needs no
 force push. The squash merge then keeps the merge commit out of `staging`.
@@ -405,7 +412,8 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 
 - If a sub-agent reports that the code review did not run, start a reviewer agent
   before the merge. The Code review section states the steps. Fix each real finding
-  in the worktree of the sub-agent.
+  in the worktree of the sub-agent, and push the fix. Add the `Review` part to the
+  pull-request body.
 - If a pull request conflicts after an earlier merge, resolve the conflict yourself in
   its worktree. The sub-agent has ended, so it cannot resolve it.
 - If a sub-agent reports a question for the user, ask the user. Then continue the
@@ -461,7 +469,7 @@ Follow these steps for each release.
    that branch into `staging` with the normal pull-request steps.
 4. Open a pull request from `staging` to `main`. Use the title `Release vX.Y.Z`.
 5. In the body, list the changes in three groups: added, changed and fixed.
-6. Wait for the required checks.
+6. Wait for the required checks. Step 5 of the Pull requests section states how.
 7. When the user asks for the merge, merge with a merge commit. Do not squash.
 8. Fetch `origin`. Fast-forward the local `main` with `git pull --ff-only`.
 9. Tag the merge commit and push the tag.
