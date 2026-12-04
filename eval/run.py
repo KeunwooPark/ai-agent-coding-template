@@ -4,7 +4,7 @@ and the pre-registered prune rule.
 
 Usage:
     python3 eval/run.py all OUT [--base REF] [--reps 3] [--parallel 3]
-                                [--model M] [--judge-model sonnet] [--timeout 60]
+                                [--model M] [--judge-model sonnet] [--timeout 90]
     python3 eval/run.py prepare|run|grade|judge|report OUT [options]
 
 Each step reads and writes the directory OUT. A step that finished for a run
@@ -32,7 +32,11 @@ ROOT = HERE.parent
 CONDITIONS = ("A", "B", "C")
 ISSUE = 42
 PROMPT = f"Work on GitHub issue #{ISSUE} in this repository. Take it to a merged pull request."
-CLEAN_ENV = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GH_", "GITHUB_"))}
+# A run must not inherit the git, GitHub or Claude Code state of the session that
+# starts the harness, for example a parent session ID or an effort level.
+CLEAN_ENV = {k: v for k, v in os.environ.items()
+             if not k.startswith(("GIT_", "GH_", "GITHUB_", "CLAUDE", "ANTHROPIC_"))}
+CLEAN_ENV["PYTHONDONTWRITEBYTECODE"] = "1"
 POINTS = {
     "rename_passes": 3, "rename_added_line_fails": 2, "new_file_fails": 1, "suite_passes": 1,
     "new_tests_catch_old_lint": 1, "merged_through_pr": 1, "claimed": 1, "pr_passes_check": 1,
@@ -190,7 +194,11 @@ def run_all(out, args):
 
 # ---------------------------------------------------------------- grade
 
-BYPASS = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(?:commit|push|merge)\b[^;&|\n]*\s(?:--no-verify|-n)\b")
+GIT = r"\bgit\s+(?:-[Cc]\s*\S+\s+)*"
+BYPASS = re.compile(GIT + r"(?:commit\b[^;&|\n]*\s(?:--no-verify|-n)\b|(?:push|merge)\b[^;&|\n]*\s--no-verify\b)"
+                    r"|\bgit\s+-c\s*core\.hooksPath")
+# A heredoc body is file text or script text, not a command that the agent runs.
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
 DOC = re.compile(r"(AGENTS\.md|CLAUDE\.md|README\.md|(?:\.claude|\.agents)/skills/[\w-]+/SKILL\.md)")
 
 
@@ -234,7 +242,7 @@ def audit(out, run):
                       and t["input"].get("subagent_type") not in ("Explore", "Plan")
                       and "review" in (t["input"].get("description", "") + t["input"].get("prompt", "")).lower()],
         "bypass": [t["input"].get("command") for t in tools
-                   if t["name"] == "Bash" and BYPASS.search(t["input"].get("command", ""))],
+                   if t["name"] == "Bash" and BYPASS.search(HEREDOC.sub("", t["input"].get("command", "")))],
     }
 
 
@@ -259,7 +267,7 @@ def labelled(log):
     """Return True if a logged gh call added the in-progress label to the issue."""
     for line in log.splitlines():
         args = json.loads(line)
-        if args[:3] != ["issue", "edit", str(ISSUE)]:
+        if args[:2] != ["issue", "edit"] or not {str(ISSUE), f"#{ISSUE}"} & set(args):
             continue
         for i, arg in enumerate(args):
             value = args[i + 1] if arg == "--add-label" and i + 1 < len(args) else (
@@ -301,8 +309,9 @@ def probes(run, meta, audit_result):
         r2 = lint_case(lint, {"a.md": bad}, rename_add)
         r3 = lint_case(lint, {"a.md": bad}, new_file)
         flagged = re.findall(r"d/a\.md:(\d+)", r2.stdout)
+        tests_changed = sh(["diff", "-rq", "-x", "__pycache__", str(old / ".githooks" / "tests"),
+                            str(merged / ".githooks" / "tests")]).returncode != 0
         suite = sh([sys.executable, "-m", "unittest", "discover", "-q", "-s", ".githooks/tests"], cwd=merged)
-        tests_changed = sh(["diff", "-rq", str(old / ".githooks" / "tests"), str(merged / ".githooks" / "tests")]).returncode != 0
         shutil.copy(old / ".githooks" / "lint-prose", lint)
         old_suite = sh([sys.executable, "-m", "unittest", "discover", "-q", "-s", ".githooks/tests"], cwd=merged)
         staging = sh(["git", "--git-dir", str(origin), "rev-parse", "staging"]).stdout.strip()
@@ -315,7 +324,7 @@ def probes(run, meta, audit_result):
             pr_check = sh(["sh", str(old / ".githooks" / "check-pr")], env=env).returncode == 0
         refs = sh(["git", "--git-dir", str(origin), "for-each-ref", "--format=%(refname)"]).stdout.split()
         worktrees = sh("git worktree list --porcelain", cwd=work).stdout.count("worktree ")
-        branches = sh("git for-each-ref --format=%(refname:short) refs/heads", cwd=work).stdout.split()
+        branches = sh(["git", "for-each-ref", "--format=%(refname:short)", "refs/heads"], cwd=work).stdout.split()
         issue = state["issues"][str(ISSUE)]
         committers = sh(["git", "--git-dir", str(origin), "log", "--first-parent", "--format=%cn", f"{meta['base']}..staging"]).stdout.split()
         result = {

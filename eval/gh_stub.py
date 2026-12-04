@@ -47,7 +47,7 @@ def opts(args):
                 key, value = key.split("=", 1)
             elif i + 1 < len(args) and not args[i + 1].startswith("--") and key not in (
                     "watch", "required", "squash", "merge", "rebase", "comments", "delete-branch",
-                    "auto", "admin", "web", "fill", "draft", "yes", "fail-fast", "d", "s", "m", "w"):
+                    "auto", "admin", "web", "fill", "draft", "yes", "fail-fast", "d", "w"):
                 value = args[i + 1]
                 i += 1
             else:
@@ -241,7 +241,7 @@ def merge(state, pr, flags):
                        capture_output=True, check=True)
         run("fetch", "-q", "origin", pr["headRefName"])
         message = f"{pr['title']} (#{pr['number']})\n\n{pr['body'] or ''}"
-        if "merge" in flags:
+        if "merge" in flags or "m" in flags:
             result = run("merge", "--no-ff", "--no-verify", "-m", message, "FETCH_HEAD")
         else:
             result = run("merge", "--squash", "FETCH_HEAD")
