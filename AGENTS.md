@@ -34,41 +34,14 @@ This style does not apply to:
 
 Do not rewrite existing text in bulk. Apply the style to text that you write or edit.
 
-ASD supplies the full ASD-STE100 dictionary on request, and you cannot check every
-word against it. Apply the rules above. Apply the principle of the dictionary as well:
-one word for one meaning, and the simplest common word.
-
-### Check your own text before you send it
-
-The rules above are complete. A miss happens because nobody checks, not because a
-rule is absent. So read your own draft once against this list before you send it.
-Check a chat reply as well. You write more chat replies than any other text.
-
-These four patterns carry most of the misses. Each one has a repair.
-
-| Look for | Rule | Repair |
-| --- | --- | --- |
-| `is`, `was`, `are` or `were` beside a past participle: "is needed", "was built" | 4 | Name the actor: "the build needs no change" |
-| `is` or `are` beside an `-ing` word: "you are seeing", "stops being sent" | 5 | Use the simple present: "you see" |
-| an `-ing` word after a preposition: "before answering", "worth naming" | 6 | Use a clause: "before I answered" |
-| a condition after the instruction that it applies to: "do X, on the condition that Y" | 8 | Put the condition first: "If Y, do X." |
-
-Two more checks need a count, not a pattern.
-
-- Count the words in your longest sentence. A procedural sentence takes 20 words and
-  a descriptive sentence takes 25.
-- Give each sentence a subject and a verb. A fragment is not shorter English. It is
-  incomplete English.
-
-A heading, a table cell and a list item hold a phrase. The rules above govern a
-sentence.
-
-Rule 6 exempts a technical name. Find the name in the code before you claim the
-exemption.
+Give each sentence a subject and a verb. A heading, a table cell and a list item hold
+a phrase. The rules above govern a sentence. Rule 6 exempts a technical name. Find the
+name in the code before you claim the exemption.
 
 The pre-commit hook runs `.githooks/lint-prose` on the added lines of each staged
-Markdown file. It finds the four patterns and a sentence longer than 25 words.
-It does not check a chat reply, so check that yourself.
+Markdown file. It finds a long sentence and the most common misses of rules 4, 5, 6
+and 8. It does not check a chat reply. Before you send a chat reply, read it once
+against the rules above.
 
 ## Issues
 
@@ -492,32 +465,11 @@ copy. The next update removes a local edit. A `ponytail` skill directory also ho
 the upstream MIT `LICENSE`. Keep it with the copy. `.githooks/check-skills` checks
 that the two copies of each skill match.
 
-To update `cluedoc`, open an issue first. Then copy the file from the new tag:
-
-    gh api "repos/KeunwooPark/cluedoc/contents/SKILL.md?ref=<tag>" --jq .content \
-      | base64 -d > .claude/skills/cluedoc/SKILL.md
-
-To update the `ponytail` skills, open an issue first. Check that the new tag exists.
-A wrong tag empties each file that the loop below writes.
-
-    gh api "repos/DietrichGebert/ponytail/git/ref/tags/<tag>" --jq .ref
-
-Then copy the files from the new tag into both directories:
-
-    for dir in .claude/skills .agents/skills; do
-      for s in ponytail ponytail-review; do
-        mkdir -p "$dir/$s"
-        gh api "repos/DietrichGebert/ponytail/contents/skills/$s/SKILL.md?ref=<tag>" \
-          --jq .content | base64 -d > "$dir/$s/SKILL.md"
-        gh api "repos/DietrichGebert/ponytail/contents/LICENSE?ref=<tag>" \
-          --jq .content | base64 -d > "$dir/$s/LICENSE"
-      done
-    done
-
-Read the new `SKILL.md` files before you commit them. An agent follows each rule in
-them.
-
-Change the version in the table above in the same commit.
+To update a skill, open an issue first. Then run
+`scripts/update-skill <cluedoc|ponytail> <tag>`. The script checks that the tag exists,
+copies the files from that tag and changes the version in the table above. The name
+`ponytail` updates both `ponytail` and `ponytail-review`. Read each new `SKILL.md`
+before you commit it, because an agent follows each rule in it.
 
 ## Claude Code
 
