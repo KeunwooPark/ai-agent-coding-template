@@ -224,6 +224,50 @@ class LintProse(Repo):
         self.assertNotEqual(self.git([sys.executable, ".githooks/lint-prose"]).returncode, 0)
 
 
+class UpdateSkill(Repo):
+    TABLE = ("| `cluedoc` | x | tag `v1.0.0` | `.claude/skills/` |\n"
+             "| `ponytail` | x | tag `v1.0.0` | both |\n"
+             "| `ponytail-review` | x | tag `v1.0.0` | both |\n")
+
+    def setUp(self):
+        super().setUp()
+        (self.work / "AGENTS.md").write_text(self.TABLE)
+
+    def b64(self, text):
+        import base64
+        return base64.b64encode(text.encode()).decode()
+
+    def test_ponytail_updates_both_skills_both_dirs_and_the_table(self):
+        self.answer({"git/ref/tags/v2.0.0": "refs/tags/v2.0.0",
+                     "skills/ponytail/SKILL.md": self.b64("new ponytail\n"),
+                     "skills/ponytail-review/SKILL.md": self.b64("new review\n"),
+                     "LICENSE": self.b64("MIT\n")})
+        result = self.git("sh scripts/update-skill ponytail v2.0.0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for top in (".claude", ".agents"):
+            self.assertEqual((self.work / top / "skills/ponytail/SKILL.md").read_text(), "new ponytail\n")
+            self.assertEqual((self.work / top / "skills/ponytail-review/LICENSE").read_text(), "MIT\n")
+        table = (self.work / "AGENTS.md").read_text()
+        self.assertIn("| `ponytail` | x | tag `v2.0.0` |", table)
+        self.assertIn("| `ponytail-review` | x | tag `v2.0.0` |", table)
+        self.assertIn("| `cluedoc` | x | tag `v1.0.0` |", table)
+        self.assertEqual(self.git("sh .githooks/check-skills").returncode, 0)
+
+    def test_cluedoc_updates_only_the_claude_dir(self):
+        self.answer({"git/ref/tags/v2.0.0": "refs/tags/v2.0.0", "SKILL.md": self.b64("new cluedoc\n")})
+        self.git("sh scripts/update-skill cluedoc v2.0.0", check=True)
+        self.assertEqual((self.work / ".claude/skills/cluedoc/SKILL.md").read_text(), "new cluedoc\n")
+        self.assertFalse((self.work / ".agents/skills/cluedoc").exists())
+        self.assertIn("| `cluedoc` | x | tag `v2.0.0` |", (self.work / "AGENTS.md").read_text())
+
+    def test_missing_tag_or_empty_file_changes_nothing(self):
+        for answers in ({}, {"git/ref/tags/v2.0.0": "refs/tags/v2.0.0"}):
+            self.answer(answers)
+            self.assertNotEqual(self.git("sh scripts/update-skill ponytail v2.0.0").returncode, 0, answers)
+            self.assertFalse((self.work / ".claude/skills/ponytail").exists())
+            self.assertEqual((self.work / "AGENTS.md").read_text(), self.TABLE)
+
+
 class Gitignore(unittest.TestCase):
     def test_gitignore_holds_the_worktrees(self):
         lines = (ROOT / ".gitignore").read_text().split()
