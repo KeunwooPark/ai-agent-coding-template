@@ -18,7 +18,7 @@ new_code=no
 while read -r _local_ref local_sha remote_ref _remote_sha; do
   case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
   [ -n "$local_sha" ] && [ "$local_sha" != "$zero" ] || continue
-  if [ -n "$(git rev-list -n 1 "$local_sha" --not --remotes)" ]; then
+  if [ -n "$(git rev-list -n 1 "$local_sha" --not --remotes=origin)" ]; then
     new_code=yes
   fi
 done <<EOF
