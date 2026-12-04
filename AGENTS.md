@@ -240,25 +240,74 @@ report its own absence. `check-hooks` checks each hook in the index instead.
 Do not bypass a hook with `--no-verify`. No GitHub check repeats the lint, the tests
 or the typecheck.
 
+## Code review
+
+Review each change before you open its pull request. The author of a change does not
+see its own wrong assumptions. So a fresh reviewer agent reviews the change, not you.
+
+1. Commit the work on the task branch.
+2. Start a new reviewer agent. Do not reuse an agent that saw your work.
+3. Give the reviewer only the inputs in the first list below.
+4. Wait for the report of the reviewer.
+5. Check each finding against the code. A finding is real if its failure scenario can
+   occur.
+6. Fix each real finding, and commit the fix.
+7. If you changed the code in step 6, go back to step 2 with a new reviewer agent.
+
+Do not give the reviewer your plan, your reasons or your opinion of the change. That
+context makes the review less objective.
+
+Stop after three rounds. If a real finding remains, do not open the pull request. Tell
+the user. If you are a sub-agent, tell the parent agent.
+
+Give the reviewer these inputs:
+
+- the issue number;
+- the absolute path of the worktree;
+- the diff command: `git diff origin/staging...HEAD`. For a hotfix branch, use
+  `origin/main` in place of `origin/staging`;
+- the instructions in the next list.
+
+Give the reviewer these instructions:
+
+- Run each command in the worktree path.
+- Read the issue and its comments with `gh issue view <number> --comments`.
+- Read the diff, the code around it and `AGENTS.md`.
+- Look for a bug, a gap between the change and the issue, a broken `AGENTS.md` rule
+  and a missing test.
+- For each finding, report the file, the line, the defect and a concrete failure
+  scenario.
+- Do not report a finding that has no failure scenario. Mark a minor issue as a nit.
+- If you find no defect, say so. Do not invent a finding.
+- Do not edit a file. Do not commit or push.
+
+If your tool cannot start a reviewer agent, do not review the change yourself. Tell
+the user. If you are a sub-agent, open the pull request, and state in your report
+that the review did not run.
+
+In the pull-request body, add a `Review` part. State the number of rounds. List each
+real finding and its fix. List each finding that you rejected, and give the reason.
+
 ## Pull requests
 
 Follow these steps for each issue.
 
 1. Commit the work on the task branch. The pre-commit hook runs lint and the tests.
-2. Push the task branch to `origin`. The pre-push hook runs the slower checks.
-3. Open a pull request that targets `staging`.
-4. Wait for the required checks: `gh pr checks <number> --watch --required`.
-   `staging` requires `Review`.
-5. When all the required checks pass, squash-merge the pull request on GitHub. If
+2. Review the change. The Code review section above states the steps.
+3. Push the task branch to `origin`. The pre-push hook runs the slower checks.
+4. Open a pull request that targets `staging`.
+5. Wait for the required checks: `gh pr checks <number> --watch --required`. If
+   the command reports no required checks, go to the next step.
+6. When all the required checks pass, squash-merge the pull request on GitHub. If
    the branch conflicts with `staging`, the Conflicts subsection below states the
    steps.
-6. Fetch `origin`. Fast-forward the local `staging` from `origin/staging` with
+7. Fetch `origin`. Fast-forward the local `staging` from `origin/staging` with
    `git pull --ff-only`.
-7. Remove the task worktree. The Worktrees section above states how.
-8. Delete the task branch on `origin` and in the local checkout. The next section
+8. Remove the task worktree. The Worktrees section above states how.
+9. Delete the task branch on `origin` and in the local checkout. The next section
    states the steps.
-9. Release the claim: delete the claim ref, and remove the `in-progress` label. The
-   Claim subsection above states the commands.
+10. Release the claim: delete the claim ref, and remove the `in-progress` label. The
+    Claim subsection above states the commands.
 
 Merge a task pull request when all its required checks pass. You do not need a
 request from the user. If the user asks you to hold a pull request, do not merge it.
@@ -272,7 +321,8 @@ If a check fails, do not merge. Fix the branch, push it again, and wait for the 
 on the new head.
 
 Write the pull-request title in the form `<type>: <summary> (#<issue>)`. In the body,
-state what changed, why it changed and how you tested it. A release pull request
+state what changed, why it changed and how you tested it. Add the `Review` part that
+the Code review section states. A release pull request
 uses the title `Release vX.Y.Z` instead.
 
 ### Conflicts between pull requests
@@ -350,8 +400,10 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 6. Wait for each sub-agent to end. Read its report.
 7. Merge the pull requests one at a time. Before each merge, check the merge state.
    The Conflicts subsection above states how.
-8. After each merge, do steps 6 to 9 of the Pull requests section.
+8. After each merge, do steps 7 to 10 of the Pull requests section.
 
+- If a sub-agent reports that the code review did not run, run it yourself before the
+  merge. Fix each real finding in its worktree.
 - If a pull request conflicts after an earlier merge, resolve the conflict yourself in
   its worktree. The sub-agent has ended, so it cannot resolve it.
 - If a sub-agent reports a question for the user, ask the user. Then continue the
@@ -367,7 +419,8 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 - Work only on the issue that the parent agent gives you.
 - Work only in the worktree that the parent agent gives you. Do not create a worktree.
 - Do not claim an issue. The parent agent claimed it.
-- Commit, push and open the pull request. Then wait for the required checks.
+- Commit and review the change. Then push and open the pull request.
+- Wait for the required checks.
 - If a check fails, fix the branch and push it again.
 - Do not merge the pull request. The parent agent merges it.
 - Do not remove the worktree, the branch or the label. The parent agent does the
@@ -382,7 +435,7 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 - Before you send your report, stop each background process that you started.
 
 End with a report to the parent agent. State the pull-request number, the result of
-the required checks, and each open question.
+the code review, the result of the required checks, and each open question.
 
 ## Releases
 
@@ -424,9 +477,6 @@ merge.
     git push origin vX.Y.Z
     gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <notes-file>
 
-The `Review` check reads the full release diff again. A large release can take
-several minutes.
-
 A workflow on `main` or on a `v*` tag can deploy or publish the release. If a deploy
 fails, tell the user. Do not move or delete a pushed tag without the user's approval.
 
@@ -443,15 +493,6 @@ A hotfix repairs `main` before the next normal release.
 
 Step 5 puts the hotfix commit itself into `staging`. A squash there makes `main` and
 `staging` diverge.
-
-## Continuous integration
-
-The `Hawky` workflow in `.github/workflows/hawky.yml` reviews each pull request. Its
-job name is `Review`, and the ruleset on `staging` and `main` requires it.
-`.github/hawky.yml` holds the rest of the review settings.
-
-If Hawky fails on an incomplete review, do not lower the gate. Read
-`.github/hawky.yml` for the reason.
 
 ## Skills
 
@@ -515,6 +556,19 @@ The Sub-agents section above states the roles. These rules apply to the
   Do not poll its output file.
 - If the work of a sub-agent goes wrong, stop the sub-agent with `TaskStop`.
 
+### Code review in Claude Code
+
+The Code review section above states the steps. These rules apply to the reviewer
+agent.
+
+- Start the reviewer with the `Agent` tool and `subagent_type: "general-purpose"`.
+- Do not use `subagent_type: "fork"`. A fork gets your conversation, so its review is
+  not objective.
+- Do not set `isolation` on the reviewer. The reviewer reads the task worktree.
+- Run the reviewer in the foreground. The next step needs its report.
+- If a sub-agent has no `Agent` tool, it cannot start a reviewer. The Code review
+  section states what to do then.
+
 ## Setup for a new repository
 
 A repository made from this template needs these steps once. Until they are complete,
@@ -539,20 +593,13 @@ then gives `main` and `staging` one common history.
 The template itself holds no `.cluedoc/` papers. Papers about the template would be
 wrong for each new repository.
 
-`HAWKY_API_KEY` is an organization secret in `KontextMachine`, so a new repository
-needs no secret of its own. If the `Review` check fails without a key, tell the user.
-An organization admin must then give the repository access to the secret.
-
-The workflow holds the Hawky base URL as a literal. Do not move it into a repository
-variable. The comment in `.github/workflows/hawky.yml` states the reason.
-
 Each clone also needs `git config core.hooksPath .githooks` once, unless the install
 step runs it.
 
 Give the ruleset these settings:
 
 - Require a pull request before a merge.
-- Require the `Review` status check.
+- If the project adds a CI workflow, require its job as a status check.
 - Allow the squash method and the merge-commit method.
 - Do not require an up-to-date branch. After each release, `main` holds a merge
   commit that `staging` lacks.
