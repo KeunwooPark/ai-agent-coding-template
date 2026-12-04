@@ -134,13 +134,22 @@ def git(*args):
 
 def staged():
     """Map each staged Markdown file to the set of its added line numbers."""
-    names = git("diff", "--cached", "--name-only", "-z", "--diff-filter=AMR", "--", "*.md")
+    fields = git("diff", "--cached", "-M", "--name-status", "-z", "--diff-filter=AMR").split("\0")
     files = {}
-    for path in filter(None, names.split("\0")):
-        if path.startswith(EXEMPT):
+    while len(fields) > 1:
+        status = fields.pop(0)
+        # A rename has two paths. Give git both, so that it sees the rename and
+        # reports only the changed lines.
+        paths = [fields.pop(0) for _ in range(2 if status.startswith("R") else 1)]
+        path = paths[-1]
+        if not path.endswith(".md") or path.startswith(EXEMPT):
             continue
+        # Nobody checked text in an exempt directory. If it moves out, check all of it.
+        if paths[0].startswith(EXEMPT):
+            paths = [path]
         files[path] = set()
-        for line in git("diff", "--cached", "-U0", "--", path).splitlines():
+        diff = git("--literal-pathspecs", "diff", "--cached", "-M", "-U0", "--", *paths)
+        for line in diff.splitlines():
             if line.startswith("@@"):
                 start, _, length = re.search(r"\+(\d+)(,(\d+))?", line).groups()
                 start, length = int(start), int(length if length is not None else 1)

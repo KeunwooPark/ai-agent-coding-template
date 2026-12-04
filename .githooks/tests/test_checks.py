@@ -217,6 +217,38 @@ class LintProse(Repo):
         self.assertIn("my doc.md:1", result.stdout)
         self.assertIn("caf\u00e9.md:1", result.stdout)
 
+    def test_staged_mode_passes_a_pure_rename_and_checks_new_lines(self):
+        self.git("git checkout -q -b docs/1-a", check=True)
+        old = "\n\n".join(f"The old text {i} was written badly." for i in range(5)) + "\n"
+        (self.work / "a.md").write_text(old)
+        self.git("git add a.md && git commit -q --no-verify -m a", check=True)
+        self.git("mkdir d && git mv a.md d/a.md", check=True)
+        result = self.git([sys.executable, ".githooks/lint-prose"])
+        self.assertEqual(result.returncode, 0, result.stdout)
+        with open(self.work / "d/a.md", "a") as handle:
+            handle.write("\nThe tests are run.\n")
+        self.git("git add -A", check=True)
+        result = self.git([sys.executable, ".githooks/lint-prose"])
+        self.assertEqual(result.stdout.splitlines(), [f"d/a.md:{old.count(chr(10)) + 2}: rule 4: passive voice 'are run'"])
+
+    def test_staged_mode_checks_all_text_that_leaves_an_exempt_directory(self):
+        self.git("git checkout -q -b docs/1-a", check=True)
+        (self.work / ".claude/skills/s").mkdir(parents=True)
+        (self.work / ".claude/skills/s/a.md").write_text("The old text was written badly.\n")
+        self.git("git add -A && git commit -q --no-verify -m a", check=True)
+        self.git("git mv .claude/skills/s/a.md a.md", check=True)
+        result = self.git([sys.executable, ".githooks/lint-prose"])
+        self.assertIn("a.md:1", result.stdout)
+
+    def test_staged_mode_reads_a_glob_name_literally(self):
+        self.git("git checkout -q -b docs/1-a", check=True)
+        (self.work / "a.md").write_text("The old text was written badly.\n")
+        self.git("git add -A && git commit -q --no-verify -m a", check=True)
+        (self.work / "[ab].md").write_text("Run the tests.\n")
+        self.git("git add -A", check=True)
+        result = self.git([sys.executable, ".githooks/lint-prose"])
+        self.assertEqual(result.returncode, 0, result.stdout)
+
     def test_staged_mode_checks_only_added_lines(self):
         self.git("git checkout -q -b docs/1-a", check=True)
         (self.work / "doc.md").write_text("The old text was written badly.\n")
