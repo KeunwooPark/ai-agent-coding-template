@@ -1,2 +1,3 @@
 # Task worktrees. AGENTS.md states the worktree policy.
 .worktrees/
+__pycache__/

@@ -66,6 +66,10 @@ sentence.
 Rule 6 exempts a technical name. Find the name in the code before you claim the
 exemption.
 
+The pre-commit hook runs `.githooks/lint-prose` on the added lines of each staged
+Markdown file. It finds the four patterns and a sentence longer than 25 words.
+It does not check a chat reply, so check that yourself.
+
 ## Issues
 
 Each task starts from one GitHub issue.
@@ -82,11 +86,10 @@ Each task starts from one GitHub issue.
   the merge into `staging`.
 - Claim the issue before you create its worktree. The next subsection states how.
 - If you abandon an issue, write a comment on it. State what you found and why you
-  stopped. Then release the claim. The next subsection states how.
+  stopped. Then run `scripts/release-claim <number>`.
 
 GitHub applies `Closes` only to a pull request that targets the default branch. So
-`staging` must be the default branch. If the issue stays open after the merge, close
-it with `gh issue close <number>`.
+`staging` must be the default branch.
 
 A release pull request is the one exception to these rules. It has no issue of its
 own. The Releases section below states its steps.
@@ -94,57 +97,24 @@ own. The Releases section below states its steps.
 ### Claim an issue
 
 All agents use the same GitHub account, so an assignee does not show which agent owns
-an issue. A claim ref on `origin` shows it instead: `refs/claims/<number>`. Each issue
-has one claim ref, and only one agent can create it.
+an issue. A claim ref on `origin` shows it instead: `refs/claims/<number>`. Only one
+agent can create it.
 
-Before you claim an issue, check that nobody owns it:
+Claim the issue, create its branch and create its worktree with one command:
 
-    gh issue view <number> --json labels
-    git ls-remote origin "refs/claims/<number>"
-    git ls-remote --heads origin "*/<number>-*"
-    git worktree list
+    scripts/claim-issue <number> <type> <slug>
 
-If the claim ref or the `in-progress` label exists, choose a different issue. If a
-branch or a worktree for the issue exists, choose a different issue. If an open issue
-blocks it, choose a different issue. The next subsection states how to check.
-
-If nobody owns the issue, create the claim ref:
-
-    git fetch origin
-    claim=$(git commit-tree "origin/staging^{tree}" -p origin/staging \
-      -m "Claim #<number>. Branch: <branch>.")
-    git push origin --force-with-lease=refs/claims/<number>: \
-      "$claim:refs/claims/<number>"
-
-The empty value after `refs/claims/<number>:` tells GitHub to create the ref only if
-it does not exist. Two agents can push at the same moment, and GitHub accepts only one
-push. Each agent pushes its own commit, so the second push cannot match the first.
-
-If the push fails, a different agent owns the issue. Choose a different issue. Change
-nothing on the issue, because the claim belongs to the other agent.
-
-If the push succeeds, you own the issue. Then do these steps:
-
-1. Add the label: `gh issue edit <number> --add-label in-progress`.
-2. Write a comment: `gh issue comment <number> --body "Claimed. Branch: <branch>."`
-3. Create the worktree, and push the new branch to `origin`.
-
-The label and the comment show the claim in the GitHub UI. The claim ref is the lock.
-
-This command shows which branch holds a claim:
-
-    git fetch origin "refs/claims/<number>" && git log -1 --format=%s FETCH_HEAD
+The script prints the absolute path of the new worktree. It stops if the issue has a
+claim ref, the `in-progress` label, a branch, a worktree or an open blocker. Then
+choose a different issue, and change nothing on it.
 
 If the user asks you to take an issue that has a claim, tell the user which branch
-holds the claim. Continue only when the user confirms.
+holds the claim. The script prints that branch. Continue only when the user confirms.
+Then ask the user to release the old claim and delete its branch. After that, run the
+script.
 
 If a claim ref has no branch on `origin` and no open pull request, the claim is
 possibly stale. Tell the user. Do not delete a claim ref that you did not create.
-
-After the merge, or when you abandon the issue, release the claim:
-
-    git push origin --delete "refs/claims/<number>"
-    gh issue edit <number> --remove-label in-progress
 
 ### Dependencies between issues
 
@@ -157,16 +127,8 @@ dependency with the GitHub "blocked by" relation:
   dependency at once.
 - If you find a dependency during the work, record it. Then abandon the issue with
   the steps above, and tell the user.
-- Do not start an issue while an issue that blocks it is still open. Choose a
-  different issue.
-- After a blocking issue closes, fetch `origin` before you create the worktree. The
-  new branch then holds the change from the blocking issue.
 
-This command prints the open issues that block an issue. An empty list means that
-nothing blocks it:
-
-    gh issue view <number> --json blockedBy \
-      --jq '[.blockedBy.nodes[] | select(.state == "OPEN") | .number]'
+`scripts/claim-issue` refuses an issue that an open issue blocks.
 
 ## Branches
 
@@ -182,15 +144,15 @@ the end of this file. A protected branch takes a change only through a GitHub pu
 request. Treat any other branch that a ruleset protects the same way.
 
 - Do not merge a task branch into a protected branch in the local checkout.
-- Do not commit a task change onto a protected branch.
 - Keep each local protected branch equal to its remote tracking branch.
 
-Create each task branch from `origin/staging`. Name the branch
+Create each task branch with `scripts/claim-issue`. The script names the branch
 `<type>/<issue>-<slug>`, for example `fix/42-empty-login`. Use one of these types:
-`feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
+`feat`, `fix`, `docs`, `refactor`, `test`, `chore`. A hotfix uses `hotfix`, and its
+branch starts from `origin/main`.
 
-A hotfix branch is the one exception. It starts from `origin/main` and uses the type
-`hotfix`. The Hotfix section below states its steps.
+The pre-commit hook refuses a commit on `staging` or `main`. The pre-push hook refuses
+an update of either branch and a task branch with a different name.
 
 ## Worktrees
 
@@ -200,21 +162,13 @@ A hotfix branch is the one exception. It starts from `origin/main` and uses the 
   create the next worktree. A parent agent is the one exception.
 - Other agents work on other issues at the same time, each in its own worktree. A
   worktree that another agent owns does not block you.
-- Create a task worktree inside this repository at `.worktrees/<task>`. Do not create
-  a sibling directory, and do not use a global worktree directory.
-- Keep `.worktrees/` in `.gitignore`. A nested worktree then does not appear in
-  repository status.
-- After you merge or abandon a task, check that its worktree is clean. Remove the
-  worktree with `git worktree remove`. Prune the stale worktree metadata.
-- Remove the worktree before you delete its branch. A worktree holds its branch
-  checked out, and git refuses to delete such a branch.
-- Delete the task branch after the merge. The Branch cleanup section below states the
-  steps.
-
-These commands create a worktree for issue 42:
-
-    git fetch origin
-    git worktree add -b fix/42-empty-login .worktrees/42-empty-login origin/staging
+- Create a task worktree only with `scripts/claim-issue`. The script puts it at
+  `.worktrees/<issue>-<slug>`. Do not create a sibling directory, and do not use a
+  global worktree directory.
+- After a merge, run `scripts/finish-pr <number>`. The Pull requests section states
+  what it does.
+- If you abandon a task, check that its worktree is clean. Then run
+  `git worktree remove <path>` and `git worktree prune`.
 
 ## Git hooks
 
@@ -226,16 +180,15 @@ directory once:
 If the project has a package manager, put that command in its install step. For
 example, use the `prepare` script in `package.json`.
 
-- `pre-commit` runs lint and the tests. It reads `LINT_CMD` and `TEST_CMD`.
-- `pre-push` runs the slower checks, such as the build and the typecheck. It reads
-  `CHECK_CMD`.
+- `pre-commit` refuses a commit on a protected branch. It runs `lint-prose`, checks
+  the skill copies and runs `.githooks/tests`. Then it runs `LINT_CMD` and
+  `TEST_CMD`.
+- `pre-push` refuses a bad branch name and an update of a protected branch. Then it
+  runs `CHECK_CMD`.
 - `check-hooks` runs first in each hook. It checks that git can run both hooks.
 
-Each hook file sets its own commands. If a command is empty, the hook prints a
-warning and checks nothing. Tell the user when you see that warning.
-
-Git skips a missing or non-executable hook silently and exits 0. So a hook cannot
-report its own absence. `check-hooks` checks each hook in the index instead.
+If `LINT_CMD`, `TEST_CMD` or `CHECK_CMD` is empty, the hook prints a warning. Tell the
+user when you see that warning.
 
 Do not bypass a hook with `--no-verify`. No GitHub check repeats the lint, the tests
 or the typecheck.
@@ -322,13 +275,13 @@ Follow these steps for each issue.
 6. When all the required checks pass, squash-merge the pull request on GitHub. If
    the branch conflicts with `staging`, the Conflicts subsection below states the
    steps.
-7. Fetch `origin`. Fast-forward the local `staging` from `origin/staging` with
-   `git pull --ff-only`.
-8. Remove the task worktree. The Worktrees section above states how.
-9. Delete the task branch on `origin` and in the local checkout. The next section
-   states the steps.
-10. Release the claim: delete the claim ref, and remove the `in-progress` label. The
-    Claim subsection above states the commands.
+7. Run `scripts/finish-pr <number>`. It refuses a pull request that GitHub has not
+   merged. It fast-forwards the local base branch and removes the worktree. Then it
+   deletes the branch on `origin` and in the local checkout. It also releases the
+   claim and closes the issue.
+
+If the user asks you to keep a branch, do not run `scripts/finish-pr`. Do not run it
+for a pull request that another agent or another task owns.
 
 Merge a task pull request when all its required checks pass and its code review
 leaves no real finding. You do not need a request from the user. If the user asks you
@@ -343,9 +296,9 @@ If a check fails, do not merge. Fix the branch. Review the fix, as the Code revi
 section states. Push the branch again, and wait for the checks on the new head.
 
 Write the pull-request title in the form `<type>: <summary> (#<issue>)`. In the body,
-state what changed, why it changed and how you tested it. Add the `Review` part that
-the Code review section states. A release pull request uses the title
-`Release vX.Y.Z` instead.
+state what changed, why it changed and how you tested it. Add a `## Review` part, as
+the Code review section states. The `pr-lint` workflow runs `.githooks/check-pr`. It
+checks the title, `Closes #<issue>` and the `Review` part.
 
 ### Conflicts between pull requests
 
@@ -382,26 +335,6 @@ the pre-commit hook does not run.
 If you cannot keep both changes, do not choose one of them. Stop, and tell the user
 which lines conflict.
 
-## Branch cleanup after a merge
-
-A merged task branch holds no work that the protected branch lacks. Delete the branch
-on `origin`, and delete it in the local checkout. The repository then keeps one branch
-for each open task.
-
-A squash merge does not put the branch's own commits into `staging`. `git branch -d`
-reads that history and refuses the deletion. So confirm the merge first, and then
-force the local deletion.
-
-    gh pr view <number> --json state,mergedAt
-    git push origin --delete <branch>
-    git branch -D <branch>
-    git fetch --prune
-
-If the state is not `MERGED`, keep the branch. Tell the user what you found.
-
-If the user asks you to keep a branch, keep it. This section covers the task branch
-that you own. Do not delete a branch that another agent or another task owns.
-
 ## Sub-agents
 
 A parent agent can run sub-agents on independent issues in parallel. Each sub-agent
@@ -416,15 +349,15 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 1. Choose independent issues. Each issue has no `in-progress` label and no open
    blocker.
 2. Do not choose two issues that probably change the same file.
-3. Claim each issue, and create its worktree under `.worktrees/`. The Claim
-   subsection above states how.
+3. Claim each issue with `scripts/claim-issue`. The Claim subsection above states
+   how.
 4. Start one sub-agent for each issue. Give it the issue number, the branch and the
    absolute path of the worktree.
 5. Run no more than three sub-agents at a time.
 6. Wait for each sub-agent to end. Read its report.
 7. Merge the pull requests one at a time. Before each merge, check the merge state.
    The Conflicts subsection above states how.
-8. After each merge, do steps 7 to 10 of the Pull requests section.
+8. After each merge, run `scripts/finish-pr <number>`.
 
 - If a sub-agent reports that the code review did not run, start a reviewer agent
   before the merge. The Code review section states the steps. Fix each real finding
@@ -511,7 +444,7 @@ fails, tell the user. Do not move or delete a pushed tag without the user's appr
 
 A hotfix repairs `main` before the next normal release.
 
-1. Create the task branch from `origin/main`. Name it `hotfix/<issue>-<slug>`.
+1. Run `scripts/claim-issue <issue> hotfix <slug>`. The branch starts from `origin/main`.
 2. Commit the fix. Then review it. The Code review section states the steps.
 3. Open a pull request that targets `main`.
 4. When the user asks for the merge, squash-merge it. Then tag a `PATCH` release.
@@ -538,8 +471,9 @@ Coding section and the Code review section state how agents use the `ponytail`
 skills.
 
 Each skill directory holds an exact copy of the upstream `SKILL.md`. Do not edit the
-copy. A local edit is lost at the next update. A `ponytail` skill directory also holds
-the upstream MIT `LICENSE`. Keep it with the copy.
+copy. The next update removes a local edit. A `ponytail` skill directory also holds
+the upstream MIT `LICENSE`. Keep it with the copy. `.githooks/check-skills` checks
+that the two copies of each skill match.
 
 To update `cluedoc`, open an issue first. Then copy the file from the new tag:
 
@@ -576,7 +510,7 @@ Claude Code reads `CLAUDE.md` and does not read `AGENTS.md`. So `CLAUDE.md` hold
 only the import `@AGENTS.md`. Put each Claude Code rule in this section, not in
 `CLAUDE.md`.
 
-- Create a task worktree with `git worktree add .worktrees/<task>`. Enter it by path.
+- Create a task worktree with `scripts/claim-issue`. Enter it by path.
 - The `EnterWorktree` tool defaults to `.claude/worktrees/`, and the worktree policy
   forbids that directory. Use the tool only with an explicit `path` argument that
   points at a worktree under `.worktrees/`.
@@ -601,8 +535,8 @@ The Sub-agents section above states the roles. These rules apply to the
 - That option also changes `core.hooksPath` to an absolute path, and it does not
   change the value back. `check-hooks` then fails at the next commit. If you see that
   failure, run `git config core.hooksPath .githooks`.
-- Create each worktree yourself with `git worktree add`, as the Worktrees section
-  states. Put its absolute path in the prompt of the sub-agent.
+- Create each worktree yourself with `scripts/claim-issue`. Put the path that it
+  prints in the prompt of the sub-agent.
 - Tell the sub-agent to run each command in that path. A sub-agent's shell starts in
   the primary checkout, not in the worktree.
 - Give the sub-agent the `AGENTS.md` rules for a sub-agent. It does not see your
@@ -639,26 +573,27 @@ then gives `main` and `staging` one common history.
    `gh repo edit --default-branch staging`.
 3. Add a ruleset for `staging` and `main`. The list below states its settings. Then
    check that GitHub applies it. The text after the list states how.
-4. Set `LINT_CMD` and `TEST_CMD` in `.githooks/pre-commit`.
-5. Set `CHECK_CMD` in `.githooks/pre-push`.
-6. Put `git config core.hooksPath .githooks` in the project's install step.
-7. Run `/cluedoc init` after the project has its first code. The command writes the
+4. If the `in-progress` label does not exist, create it:
+   `gh label create in-progress --color FBCA04`. `scripts/claim-issue` needs it.
+5. Set `LINT_CMD` and `TEST_CMD` in `.githooks/pre-commit`.
+6. Set `CHECK_CMD` in `.githooks/pre-push`.
+7. Put `git config core.hooksPath .githooks` in the project's install step.
+8. Run `/cluedoc init` after the project has its first code. The command writes the
    first papers to `.cluedoc/`. It also adds a sync block to `AGENTS.md`.
-8. If the `in-progress` label does not exist, create it:
-   `gh label create in-progress --color FBCA04`.
 9. Replace `README.md` with a README for the new project.
 
 The template itself holds no `.cluedoc/` papers. Papers about the template would be
 wrong for each new repository. The template's `README.md` describes the template, so
 it is wrong for each new repository too.
 
-Each clone also needs `git config core.hooksPath .githooks` once, unless the install
-step runs it.
+If the install step does not run `git config core.hooksPath .githooks`, run it once in
+each clone.
 
 Give the ruleset these settings:
 
 - Require a pull request before a merge.
-- If the project adds a CI workflow, require its job as a status check.
+- Require the `pr-lint` job as a status check. If the project adds a CI workflow,
+  require its job too.
 - Allow the squash method and the merge-commit method.
 - Do not require an up-to-date branch. After each release, `main` holds a merge
   commit that `staging` lacks.
