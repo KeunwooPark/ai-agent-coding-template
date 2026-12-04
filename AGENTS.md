@@ -546,8 +546,12 @@ To update `cluedoc`, open an issue first. Then copy the file from the new tag:
     gh api "repos/KeunwooPark/cluedoc/contents/SKILL.md?ref=<tag>" --jq .content \
       | base64 -d > .claude/skills/cluedoc/SKILL.md
 
-To update the `ponytail` skills, open an issue first. Then copy the files from the new
-tag into both directories:
+To update the `ponytail` skills, open an issue first. Check that the new tag exists.
+A wrong tag empties each file that the loop below writes.
+
+    gh api "repos/DietrichGebert/ponytail/git/ref/tags/<tag>" --jq .ref
+
+Then copy the files from the new tag into both directories:
 
     for dir in .claude/skills .agents/skills; do
       for s in ponytail ponytail-review; do
