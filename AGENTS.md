@@ -645,9 +645,11 @@ then gives `main` and `staging` one common history.
    first papers to `.cluedoc/`. It also adds a sync block to `AGENTS.md`.
 8. If the `in-progress` label does not exist, create it:
    `gh label create in-progress --color FBCA04`.
+9. Replace `README.md` with a README for the new project.
 
 The template itself holds no `.cluedoc/` papers. Papers about the template would be
-wrong for each new repository.
+wrong for each new repository. The template's `README.md` describes the template, so
+it is wrong for each new repository too.
 
 Each clone also needs `git config core.hooksPath .githooks` once, unless the install
 step runs it.

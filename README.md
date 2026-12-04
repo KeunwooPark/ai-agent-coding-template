@@ -1,0 +1,74 @@
+# AI Agent Coding Template
+
+A GitHub template for a repository where AI coding agents write the code. Several
+agents can work at the same time. Each agent follows one set of rules in `AGENTS.md`.
+
+## What you get
+
+| Part | What it does |
+| --- | --- |
+| `AGENTS.md` | The rules for each agent. Claude Code reads them through `CLAUDE.md`. |
+| Issues and claims | Each task starts from one GitHub issue. A claim ref, `refs/claims/<number>`, lets only one agent own an issue. |
+| Worktrees | Each issue gets one worktree under `.worktrees/`, one branch and one pull request. |
+| Branches | `staging` takes the task pull requests. `main` takes the releases. |
+| Git hooks | `.githooks/` runs lint and the tests before each commit, and the slower checks before each push. |
+| Code review | A fresh reviewer agent reviews each change before its pull request opens. |
+| Skills | `ponytail` keeps each change small. `ponytail-review` reviews a change. `cluedoc` writes feature documentation. |
+| Writing style | Agents write in ASD Simplified Technical English (ASD-STE100). |
+
+## How a task moves
+
+```
+issue -> claim -> worktree -> code -> review -> pull request -> staging -> release -> main
+```
+
+1. You open an issue, or you ask an agent for the work. The agent then opens the issue.
+2. The agent claims the issue and creates a worktree from `origin/staging`.
+3. The agent writes the code. The pre-commit hook runs lint and the tests.
+4. A fresh reviewer agent reviews the change. The agent fixes each real finding.
+5. The agent opens a pull request to `staging` and merges it.
+6. When you ask for a release, an agent merges `staging` into `main` and tags it.
+
+A parent agent can run up to three sub-agents on independent issues at the same time.
+`AGENTS.md` states each rule in full.
+
+## Supported agents
+
+Each agent that reads `AGENTS.md` follows the rules. Claude Code reads `CLAUDE.md`,
+which imports `AGENTS.md`.
+
+The skills live in two directories. Claude Code reads `.claude/skills/`. Codex, Cline
+and other agents read `.agents/skills/`. An agent with no skill support reads each
+`SKILL.md` file directly, as `AGENTS.md` states.
+
+## Requirements
+
+- `git` and the GitHub CLI `gh`, with a login that can push to the repository.
+- A public repository, or a paid GitHub plan. GitHub applies a ruleset to a private
+  repository only on a paid plan. Without a ruleset, nothing protects `staging` and
+  `main`.
+
+## Start a new repository
+
+1. On GitHub, select **Use this template**. Do not select "Include all branches".
+2. Clone the new repository.
+3. Do the steps in the "Setup for a new repository" section of `AGENTS.md`. You can
+   ask an agent to do them.
+
+## Repository layout
+
+```
+AGENTS.md          the rules for each agent
+CLAUDE.md          imports AGENTS.md for Claude Code
+.githooks/         the pre-commit and pre-push hooks
+.claude/skills/    the skills for Claude Code
+.agents/skills/    the skills for other agents
+.worktrees/        the task worktrees, which git ignores
+```
+
+## Third-party skills
+
+| Skill | Source | License |
+| --- | --- | --- |
+| `cluedoc` | [KeunwooPark/cluedoc](https://github.com/KeunwooPark/cluedoc) | MIT, in the source repository |
+| `ponytail`, `ponytail-review` | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | MIT, in each skill directory |
