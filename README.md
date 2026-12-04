@@ -1,7 +1,8 @@
 # AI Agent Coding Template
 
-A GitHub template for a repository where AI coding agents write the code. Several
-agents can work at the same time. Each agent follows one set of rules in `AGENTS.md`.
+This repository is a GitHub template for a project where AI coding agents write the
+code. Several agents can work at the same time. Each agent follows one set of rules in
+`AGENTS.md`.
 
 ## What you get
 
@@ -27,7 +28,9 @@ issue -> claim -> worktree -> code -> review -> pull request -> staging -> relea
 3. The agent writes the code. The pre-commit hook runs lint and the tests.
 4. A fresh reviewer agent reviews the change. The agent fixes each real finding.
 5. The agent opens a pull request to `staging` and merges it.
-6. When you ask for a release, an agent merges `staging` into `main` and tags it.
+6. When you ask for a release, an agent opens a release pull request from `staging`
+   to `main`.
+7. When you ask for the merge, the agent merges the release pull request and tags it.
 
 A parent agent can run up to three sub-agents on independent issues at the same time.
 `AGENTS.md` states each rule in full.
@@ -38,8 +41,9 @@ Each agent that reads `AGENTS.md` follows the rules. Claude Code reads `CLAUDE.m
 which imports `AGENTS.md`.
 
 The skills live in two directories. Claude Code reads `.claude/skills/`. Codex, Cline
-and other agents read `.agents/skills/`. An agent with no skill support reads each
-`SKILL.md` file directly, as `AGENTS.md` states.
+and other agents read `.agents/skills/`. An agent with no skill support reads the
+`ponytail` `SKILL.md` files directly, as `AGENTS.md` states. `cluedoc` is in
+`.claude/skills/` only.
 
 ## Requirements
 
