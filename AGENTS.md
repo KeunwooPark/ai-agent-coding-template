@@ -550,6 +550,8 @@ then gives `main` and `staging` one common history.
 8. Run `/cluedoc init` after the project has its first code. The command writes the
    first papers to `.cluedoc/`. It also adds a sync block to `AGENTS.md`.
 9. Replace `README.md` with a README for the new project.
+10. Delete `docs/performance-card.md`. The card measures the template, not the new
+    project.
 
 The template itself holds no `.cluedoc/` papers. Papers about the template would be
 wrong for each new repository. The template's `README.md` describes the template, so
