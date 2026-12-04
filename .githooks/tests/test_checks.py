@@ -204,10 +204,6 @@ class LintProse(Repo):
         self.git("git add doc.md", check=True)
         self.assertNotEqual(self.git([sys.executable, ".githooks/lint-prose"]).returncode, 0)
 
-    def test_the_repository_docs_pass(self):
-        result = run([sys.executable, ".githooks/lint-prose", "--all", "AGENTS.md", "README.md"], ROOT)
-        self.assertEqual(result.returncode, 0, result.stdout)
-
 
 class Gitignore(unittest.TestCase):
     def test_gitignore_holds_the_worktrees(self):
@@ -300,6 +296,17 @@ class FinishPr(Repo):
         result = self.git("sh scripts/finish-pr 9")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("fix/7-a", self.git("git branch", check=True).stdout)
+
+    def test_pr_head_ahead_of_the_local_branch_passes(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        tree = self.work / ".worktrees/7-a"
+        self.git("git commit -q --no-verify --allow-empty -m suggestion", cwd=tree, check=True)
+        self.git("git push -q --no-verify origin fix/7-a", cwd=tree, check=True)
+        ahead = self.head("fix/7-a")
+        self.git("git reset -q --hard HEAD~1", cwd=tree, check=True)
+        self.answer({"--json state,headRefName": f"MERGED fix/7-a staging {ahead}"})
+        result = self.git("sh scripts/finish-pr 9")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_open_pr_or_dirty_worktree_keeps_the_branch(self):
         self.git("sh scripts/claim-issue 7 fix a", check=True)

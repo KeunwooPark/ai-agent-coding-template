@@ -573,13 +573,13 @@ then gives `main` and `staging` one common history.
    `gh repo edit --default-branch staging`.
 3. Add a ruleset for `staging` and `main`. The list below states its settings. Then
    check that GitHub applies it. The text after the list states how.
-4. Set `LINT_CMD` and `TEST_CMD` in `.githooks/pre-commit`.
-5. Set `CHECK_CMD` in `.githooks/pre-push`.
-6. Put `git config core.hooksPath .githooks` in the project's install step.
-7. Run `/cluedoc init` after the project has its first code. The command writes the
+4. If the `in-progress` label does not exist, create it:
+   `gh label create in-progress --color FBCA04`. `scripts/claim-issue` needs it.
+5. Set `LINT_CMD` and `TEST_CMD` in `.githooks/pre-commit`.
+6. Set `CHECK_CMD` in `.githooks/pre-push`.
+7. Put `git config core.hooksPath .githooks` in the project's install step.
+8. Run `/cluedoc init` after the project has its first code. The command writes the
    first papers to `.cluedoc/`. It also adds a sync block to `AGENTS.md`.
-8. If the `in-progress` label does not exist, create it:
-   `gh label create in-progress --color FBCA04`.
 9. Replace `README.md` with a README for the new project.
 
 The template itself holds no `.cluedoc/` papers. Papers about the template would be
