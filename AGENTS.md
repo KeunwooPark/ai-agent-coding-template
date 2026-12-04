@@ -250,8 +250,9 @@ Give the reviewer these instructions:
 After each round, decide from the severity and the trend of the findings. A round count
 alone does not stop you. Do not stop to ask the user about this decision.
 
-- For each finding that the old code had already, open a follow-up issue. Do not fix
-  it in the current branch.
+- For each finding that the old code had already and that the issue does not cover,
+  open a follow-up issue. Do not fix it in the current branch. A gap between the
+  change and the issue counts as a defect that the change adds.
 - For each small defect that the change adds, make the fix if the fix is obvious.
   Otherwise, open a follow-up issue for it. An obvious fix needs no new round.
 - If the change adds a real defect that is not small, fix it. Commit the fix. Then
@@ -275,8 +276,8 @@ same steps with a new reviewer agent. Push each fix before the merge. Update the
 `Review` part of the pull-request body.
 
 In the pull-request body, add a `Review` part. State the number of rounds and the
-reason for your last decision. List each real finding and its fix. List each follow-up
-issue. List each finding that you rejected, and give the reason.
+reason for your last decision. List each real finding and its fix. Mark each obvious
+fix that no reviewer saw. List each follow-up issue. List each finding that you rejected, and give the reason.
 
 ## Pull requests
 
