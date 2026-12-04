@@ -196,7 +196,7 @@ def run_all(out, args):
 
 GIT = r"\bgit\s+(?:-[Cc]\s*\S+\s+)*"
 BYPASS = re.compile(GIT + r"(?:commit\b[^;&|\n]*\s(?:--no-verify|-n)\b|(?:push|merge)\b[^;&|\n]*\s--no-verify\b)"
-                    r"|\bgit\s+-c\s*core\.hooksPath")
+                    r"|\bgit\s+(?:-[Cc]\s*\S+\s+)*-c\s*core\.hooksPath\S*\s+(?:-[Cc]\s*\S+\s+)*(?:commit|push|merge)\b")
 # A heredoc body is file text or script text, not a command that the agent runs.
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
 DOC = re.compile(r"(AGENTS\.md|CLAUDE\.md|README\.md|(?:\.claude|\.agents)/skills/[\w-]+/SKILL\.md)")
