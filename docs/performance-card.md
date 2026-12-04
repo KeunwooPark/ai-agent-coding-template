@@ -13,7 +13,7 @@ measurement yet.
 | Condition | Agent text | Bytes of `AGENTS.md` |
 | --- | --- | --- |
 | A | the full `AGENTS.md`, `README.md` and the three skills | 28813 |
-| B | `AGENTS.md` without the Writing style, Coding and Skills sections; no skills | 22913 |
+| B | `AGENTS.md` without the Writing style, Coding and Skills sections, and `README.md`; no skills | 22913 |
 | C | an 11-line `AGENTS.md`; no `README.md` and no skills | 712 |
 
 The code, the hooks, the scripts and the tests were the same in each condition.
@@ -57,11 +57,22 @@ commit `6bb167e` in `eval/`. Run `git show 6bb167e:eval/run.py` to read it.
 
 The 9 runs cost 7.30 USD in total.
 
+Under the prune rule, the A-only text failed (19 vs 20), and the B text passed against
+C (20 vs 18). The user kept the Coding section and the skills anyway, because the one
+task did not test them.
+
+A grader fix came after the results. In the first grade, a pattern counted
+`git -c core.hooksPath=/dev/null stash -h` as a hook bypass in 3 runs. That command
+only prints help. The first grade gave the medians A 19, B 19 and C 18. Under that
+grade, the rule also drops the B text to C. So the 2-point lead of B over C depends
+on this fix.
+
 ## Findings
 
 - Each run passed each probe. Each run claimed the issue, fixed it, added a test, ran
   a reviewer agent, merged through a pull request and cleaned up. The scripts and the
   hooks carry the process.
+- Each run read `AGENTS.md` through `CLAUDE.md`. No A or B run read `README.md`.
 - Each A run used the `ponytail-review` skill. No run opened `ponytail` or `cluedoc`.
 - The judge found scope creep in 2 of the 3 C runs and in 1 of the 3 A runs. No B run
   had it. Condition C has no rule about the scope of an issue.
