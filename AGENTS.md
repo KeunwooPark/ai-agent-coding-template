@@ -218,7 +218,7 @@ you.
    occur.
 6. Sort each real finding: a defect that the change adds, or a defect that the old
    code had already.
-7. Decide the next step. The text after the reviewer instructions states how.
+7. Decide the next step. The list after the reviewer instructions states how.
 
 Do not give the reviewer your plan, your reasons or your opinion of the change. That
 context makes the review less objective.
@@ -248,19 +248,19 @@ Give the reviewer these instructions:
 - Do not edit a file. Do not commit or push.
 
 After each round, decide from the severity and the trend of the findings. A round count
-alone does not stop you. Do not stop to ask the user about this decision. Use the
-first item in the next list that matches.
+alone does not stop you. Do not stop to ask the user about this decision.
 
-- If each real finding is small, or the old code had it already, open a follow-up
-  issue for each one. Do not fix it in the current branch. Then open the pull
-  request. Merge it as the Pull requests section states.
-- If each round finds new defects of the same severity, check the design of the
-  change. Fix the design, commit the fix and go back to step 2.
+- For each finding that the old code had already, open a follow-up issue. Do not fix
+  it in the current branch.
+- For each small defect that the change adds, make the fix if the fix is obvious.
+  Otherwise, open a follow-up issue for it. An obvious fix needs no new round.
 - If the change adds a real defect that is not small, fix it. Commit the fix. Then
   go back to step 2 with a new reviewer agent.
+- If no defect that is not small remains, open the pull request. Merge it as the
+  Pull requests section states.
 
-In each round, open a follow-up issue for each small finding and each old finding,
-whichever item applies.
+If two rounds in a row find new defects that are not small, check the design of the
+change before the next round. If the design causes the defects, fix the design.
 
 A sub-agent makes the same decision. It opens the pull request and reports its
 decision to the parent agent. It does not merge.
@@ -376,8 +376,8 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 8. After each merge, run `scripts/finish-pr <number>`.
 
 - If a sub-agent reports that the code review did not run, start a reviewer agent
-  before the merge. The Code review section states the steps. Fix each real finding
-  in the worktree of the sub-agent. Push the fix. Add the `Review` part to the
+  before the merge. The Code review section states the steps and the decision. Make
+  each fix in the worktree of the sub-agent. Push the fix. Add the `Review` part to the
   pull-request body.
 - If a pull request conflicts after an earlier merge, resolve the conflict yourself in
   its worktree. The sub-agent has ended, so it cannot resolve it.
