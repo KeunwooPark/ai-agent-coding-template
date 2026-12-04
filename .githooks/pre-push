@@ -11,13 +11,20 @@ set -e
 input=$(cat)
 printf '%s\n' "$input" | sh .githooks/check-push
 
-# Check only a push that sends a new revision to a branch. A deletion, a tag and
-# a claim ref carry no code to check.
+# Check only a push that sends a new commit to a branch. A deletion, a tag, a
+# claim ref and a new branch at a commit that origin has carry no new code.
 zero=0000000000000000000000000000000000000000
-if ! printf '%s\n' "$input" |
-  awk -v z="$zero" '$2 != "" && $2 != z && $3 ~ /^refs\/heads\// { f = 1 } END { exit !f }'; then
-  exit 0
-fi
+new_code=no
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+  [ -n "$local_sha" ] && [ "$local_sha" != "$zero" ] || continue
+  if [ -n "$(git rev-list -n 1 "$local_sha" --not --remotes)" ]; then
+    new_code=yes
+  fi
+done <<EOF
+$input
+EOF
+[ "$new_code" = yes ] || exit 0
 
 sh .githooks/check-hooks
 

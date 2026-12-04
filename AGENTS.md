@@ -156,8 +156,8 @@ example, use the `prepare` script in `package.json`.
 - `pre-commit` refuses a commit on a protected branch. It runs `lint-prose`, checks
   the skill copies and runs `.githooks/tests`. Then it runs `LINT_CMD` and
   `TEST_CMD`.
-- `pre-push` refuses a bad branch name and an update of a protected branch. Then it
-  runs `CHECK_CMD`.
+- `pre-push` refuses a bad branch name and an update of a protected branch. If the
+  push sends a commit that `origin` does not have, it then runs `CHECK_CMD`.
 - `check-hooks` runs first in each hook. It checks that git can run both hooks.
 
 If `LINT_CMD`, `TEST_CMD` or `CHECK_CMD` is empty, the hook prints a warning. Tell the
