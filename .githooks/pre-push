@@ -7,16 +7,13 @@
 # hook prints a warning, so that a push does not look checked.
 set -e
 
-# A push that only deletes remote branches carries no new revision to check.
 # Git writes one line for each ref: <local ref> <local sha> <remote ref> <remote sha>.
+input=$(cat)
+printf '%s\n' "$input" | sh .githooks/check-push
+
+# A push that only deletes remote refs carries no new revision to check.
 zero=0000000000000000000000000000000000000000
-new_revision=no
-while read -r _local_ref local_sha _remote_ref _remote_sha; do
-  if [ "$local_sha" != "$zero" ]; then
-    new_revision=yes
-  fi
-done
-if [ "$new_revision" = no ]; then
+if ! printf '%s\n' "$input" | awk -v z="$zero" '$2 != "" && $2 != z { f = 1 } END { exit !f }'; then
   exit 0
 fi
 

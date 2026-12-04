@@ -1,0 +1,259 @@
+"""Tests for the checks in .githooks/ and the scripts in scripts/.
+
+Each test builds a temporary repository with a bare `origin` and a stub `gh`.
+The stub logs each call and prints a canned answer. Nothing reaches GitHub.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ZERO = "0" * 40
+GH_STUB = """#!/usr/bin/env python3
+import json, os, sys
+args = " ".join(sys.argv[1:])
+with open(os.environ["GH_LOG"], "a") as log:
+    log.write(args + "\\n")
+answers = json.load(open(os.environ["GH_ANSWERS"]))
+for key, value in answers.items():
+    if key in args:
+        print(value)
+        break
+"""
+
+
+# A hook exports GIT_DIR and GIT_INDEX_FILE. Without this filter, a test that runs
+# inside the pre-commit hook changes the real repository.
+CLEAN_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def run(cmd, cwd, stdin=None, env=None, check=False):
+    env = CLEAN_ENV if env is None else env
+    result = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True,
+                            env=env, shell=isinstance(cmd, str))
+    if check and result.returncode:
+        raise AssertionError(f"{cmd} failed: {result.stdout}{result.stderr}")
+    return result
+
+
+class Repo(unittest.TestCase):
+    """A clone of a bare origin that holds a copy of the hooks and the scripts."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        origin, self.work = self.tmp / "origin.git", self.tmp / "work"
+        run(["git", "init", "-q", "--bare", "-b", "staging", str(origin)], self.tmp, check=True)
+        run(["git", "clone", "-q", str(origin), str(self.work)], self.tmp, check=True)
+        shutil.copytree(ROOT / ".githooks", self.work / ".githooks",
+                        ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        shutil.copytree(ROOT / "scripts", self.work / "scripts")
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "gh").write_text(GH_STUB)
+        (bin_dir / "gh").chmod(0o755)
+        self.log, self.answers = self.tmp / "gh.log", self.tmp / "gh.json"
+        self.answer({})
+        self.env = dict(CLEAN_ENV, PATH=f"{bin_dir}:{os.environ['PATH']}",
+                        GH_LOG=str(self.log), GH_ANSWERS=str(self.answers),
+                        GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                        GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        for cmd in ("git checkout -q -b staging", "git add -A",
+                    "git update-index --chmod=+x .githooks/pre-commit .githooks/pre-push",
+                    "git commit -q --no-verify -m init", "git push -q --no-verify origin staging",
+                    "git config core.hooksPath .githooks"):
+            self.git(cmd, check=True)
+
+    def answer(self, answers):
+        self.answers.write_text(json.dumps(answers))
+
+    def git(self, cmd, cwd=None, **kw):
+        return run(cmd, cwd or self.work, env=self.env, **kw)
+
+    def gh_calls(self):
+        return self.log.read_text() if self.log.exists() else ""
+
+
+class CheckCommit(Repo):
+    def test_refuses_a_commit_on_staging(self):
+        result = self.git("git commit -q --allow-empty -m x")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("do not commit on staging", result.stderr)
+
+    def test_allows_a_commit_on_a_task_branch(self):
+        self.git("git checkout -q -b fix/1-a", check=True)
+        self.git("git commit -q --allow-empty -m x", check=True)
+
+
+class CheckPush(Repo):
+    def check(self, line):
+        return self.git("sh .githooks/check-push", stdin=line + "\n")
+
+    def test_task_branch_passes(self):
+        self.assertEqual(self.check(f"refs/heads/x {'a' * 40} refs/heads/fix/12-a-b {ZERO}").returncode, 0)
+
+    def test_bad_branch_name_fails(self):
+        for name in ("my-branch", "fix/a-b", "feature/1-a", "fix/1-A"):
+            self.assertNotEqual(self.check(f"refs/heads/x {'a' * 40} refs/heads/{name} {ZERO}").returncode, 0, name)
+
+    def test_update_of_protected_branch_fails(self):
+        self.assertNotEqual(self.check(f"refs/heads/x {'a' * 40} refs/heads/main {'b' * 40}").returncode, 0)
+
+    def test_creation_of_protected_branch_passes(self):
+        self.assertEqual(self.check(f"refs/heads/x {'a' * 40} refs/heads/main {ZERO}").returncode, 0)
+
+    def test_claim_ref_tag_and_deletion_pass(self):
+        for line in (f"x {'a' * 40} refs/claims/3 {ZERO}", f"x {'a' * 40} refs/tags/v1.0.0 {ZERO}",
+                     f"(delete) {ZERO} refs/heads/anything {'b' * 40}"):
+            self.assertEqual(self.check(line).returncode, 0, line)
+
+    def test_pre_push_hook_refuses_a_bad_branch(self):
+        self.git("git checkout -q -b wip", check=True)
+        result = self.git("git push -q origin wip")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not match", result.stderr)
+
+
+class CheckPr(unittest.TestCase):
+    BODY = "## What changed\n\nX.\n\n## Review\n\nOne round.\n\nCloses #42\n"
+
+    def check(self, title, head, base="staging", body=BODY):
+        env = dict(CLEAN_ENV, PR_TITLE=title, PR_BODY=body, PR_BASE=base, PR_HEAD=head)
+        return run(["sh", str(ROOT / ".githooks/check-pr")], ROOT, env=env)
+
+    def test_valid_task_pr_passes(self):
+        self.assertEqual(self.check("fix: handle an empty login (#42)", "fix/42-empty-login").returncode, 0)
+
+    def test_valid_release_and_hotfix_merge_pass(self):
+        self.assertEqual(self.check("Release v1.2.3", "staging", "main", "").returncode, 0)
+        self.assertEqual(self.check("Merge hotfix v1.2.4 into staging", "main", "staging", "").returncode, 0)
+        body = self.BODY
+        self.assertEqual(self.check("fix: x (#42)", "hotfix/42-x", "main", body).returncode, 0)
+
+    def test_each_defect_fails(self):
+        cases = {
+            "wrong type": ("feat: handle (#42)", "fix/42-empty-login", "staging", self.BODY),
+            "wrong issue": ("fix: handle (#43)", "fix/42-empty-login", "staging", self.BODY),
+            "no issue": ("fix: handle", "fix/42-empty-login", "staging", self.BODY),
+            "no closes": ("fix: h (#42)", "fix/42-x", "staging", "## Review\n"),
+            "closes other": ("fix: h (#42)", "fix/42-x", "staging", "## Review\nCloses #420\n"),
+            "no review": ("fix: h (#42)", "fix/42-x", "staging", "Closes #42\n"),
+            "bad branch": ("fix: h (#42)", "my-branch", "staging", self.BODY),
+            "task to main": ("fix: h (#42)", "fix/42-x", "main", self.BODY),
+            "hotfix to staging": ("fix: h (#42)", "hotfix/42-x", "staging", self.BODY),
+            "bad release": ("Release 1.2", "staging", "main", ""),
+        }
+        for name, (title, head, base, body) in cases.items():
+            self.assertNotEqual(self.check(title, head, base, body).returncode, 0, name)
+
+
+class CheckSkills(Repo):
+    def test_identical_copies_pass_and_a_difference_fails(self):
+        for top in (".claude", ".agents"):
+            path = self.work / top / "skills" / "s"
+            path.mkdir(parents=True)
+            (path / "SKILL.md").write_text("same\n")
+        self.assertEqual(self.git("sh .githooks/check-skills").returncode, 0)
+        (self.work / ".agents/skills/s/SKILL.md").write_text("edited\n")
+        self.assertNotEqual(self.git("sh .githooks/check-skills").returncode, 0)
+
+
+class LintProse(Repo):
+    def lint_all(self, text):
+        path = self.work / "doc.md"
+        path.write_text(text)
+        return self.git([sys.executable, ".githooks/lint-prose", "--all", "doc.md"])
+
+    def test_each_pattern_fails(self):
+        for text in ("The file is needed by the build.", "You are seeing the result.",
+                     "Read the file before answering.", " ".join(["word"] * 26) + "."):
+            self.assertNotEqual(self.lint_all(text + "\n").returncode, 0, text)
+
+    def test_clean_text_code_and_tables_pass(self):
+        text = ("Run the tests. Read the warning before you start.\n\n"
+                "    the file is needed by the build\n\n"
+                "| is needed | before answering |\n| --- | --- |\n\n"
+                "Use `is_building` as it is.\n")
+        result = self.lint_all(text)
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_staged_mode_checks_only_added_lines(self):
+        self.git("git checkout -q -b docs/1-a", check=True)
+        (self.work / "doc.md").write_text("The old text was written badly.\n")
+        self.git("git add doc.md && git commit -q --no-verify -m a", check=True)
+        (self.work / "doc.md").write_text("The old text was written badly.\n\nRun the tests.\n")
+        self.git("git add doc.md", check=True)
+        self.assertEqual(self.git([sys.executable, ".githooks/lint-prose"]).returncode, 0)
+        (self.work / "doc.md").write_text("The old text was written badly.\n\nThe tests are run.\n")
+        self.git("git add doc.md", check=True)
+        self.assertNotEqual(self.git([sys.executable, ".githooks/lint-prose"]).returncode, 0)
+
+    def test_the_repository_docs_pass(self):
+        result = run([sys.executable, ".githooks/lint-prose", "--all", "AGENTS.md", "README.md"], ROOT)
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+
+class Gitignore(unittest.TestCase):
+    def test_gitignore_holds_the_worktrees(self):
+        lines = (ROOT / ".gitignore").read_text().split()
+        self.assertTrue({".worktrees", ".worktrees/", "/.worktrees/"} & set(lines))
+
+
+class ClaimIssue(Repo):
+    def test_claim_creates_ref_label_comment_worktree_and_branch(self):
+        result = self.git("sh scripts/claim-issue 7 fix empty-login")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        heads = self.git("git ls-remote origin", check=True).stdout
+        self.assertIn("refs/claims/7", heads)
+        self.assertIn("refs/heads/fix/7-empty-login", heads)
+        self.assertTrue((self.work / ".worktrees/7-empty-login").is_dir())
+        calls = self.gh_calls()
+        self.assertIn("issue edit 7 --add-label in-progress", calls)
+        self.assertIn("Claimed. Branch: fix/7-empty-login.", calls)
+
+    def test_second_claim_fails_and_changes_nothing(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        self.log.write_text("")
+        result = self.git("sh scripts/claim-issue 7 fix b")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Branch: fix/7-a", result.stderr)
+        self.assertNotIn("issue edit", self.gh_calls())
+
+    def test_label_or_blocker_stops_the_claim(self):
+        for answers in ({"--json labels": "in-progress"}, {"--json blockedBy": "5"}):
+            self.answer(answers)
+            self.assertNotEqual(self.git("sh scripts/claim-issue 7 fix a").returncode, 0, answers)
+        self.assertNotIn("refs/claims", self.git("git ls-remote origin", check=True).stdout)
+
+
+class FinishPr(Repo):
+    def test_merged_pr_cleans_up_everything(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        self.answer({"--json state,headRefName": "MERGED fix/7-a staging",
+                     "--json state --jq": "OPEN"})
+        result = self.git("sh scripts/finish-pr 9")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("7-a", self.git("git ls-remote origin", check=True).stdout)
+        self.assertNotIn("fix/7-a", self.git("git branch", check=True).stdout)
+        self.assertFalse((self.work / ".worktrees/7-a").exists())
+        calls = self.gh_calls()
+        self.assertIn("--remove-label in-progress", calls)
+        self.assertIn("issue close 7", calls)
+
+    def test_open_pr_or_dirty_worktree_keeps_the_branch(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        self.answer({"--json state,headRefName": "OPEN fix/7-a staging"})
+        self.assertNotEqual(self.git("sh scripts/finish-pr 9").returncode, 0)
+        self.answer({"--json state,headRefName": "MERGED fix/7-a staging"})
+        (self.work / ".worktrees/7-a/new.txt").write_text("x")
+        self.assertNotEqual(self.git("sh scripts/finish-pr 9").returncode, 0)
+        self.assertIn("refs/heads/fix/7-a", self.git("git ls-remote origin", check=True).stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
