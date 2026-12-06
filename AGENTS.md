@@ -472,6 +472,11 @@ copies the files from that tag and changes the version in the table above. The n
 `ponytail` updates both `ponytail` and `ponytail-review`. Read each new `SKILL.md`
 before you commit it, because an agent follows each rule in it.
 
+The `skill-updates` workflow runs `scripts/check-skill-updates` each Monday. You can
+also start it by hand. The script compares each tag in the table above with the latest
+upstream release. For each new release, it opens one issue. It does not open a second
+issue for the same repository and tag, even after someone closes the first issue.
+
 ## Claude Code
 
 These rules apply only to Claude Code. Other agents can skip this section.
