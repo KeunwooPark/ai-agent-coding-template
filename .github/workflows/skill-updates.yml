@@ -1,0 +1,19 @@
+name: skill-updates
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  skill-updates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/check-skill-updates
+        env:
+          GH_TOKEN: ${{ github.token }}
