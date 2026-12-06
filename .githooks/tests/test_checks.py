@@ -356,6 +356,14 @@ class CheckSkillUpdates(Repo):
         self.assertIn("x/a", result.stderr)
         self.assertEqual(len(self.creates()), 1)
 
+    def test_failed_issue_create_fails_and_still_checks_the_others(self):
+        self.env["GH_STRICT"] = "1"
+        self.answer({"repos/x/a/releases/latest": "v2.0.0", "repos/x/b/releases/latest": "v2.0.0",
+                     "issue list": ""})
+        result = self.git("sh scripts/check-skill-updates")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.creates()), 2)
+
 
 class Gitignore(unittest.TestCase):
     def test_gitignore_holds_the_worktrees(self):

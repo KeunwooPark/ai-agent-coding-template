@@ -20,7 +20,9 @@ echo "$pins" | {
     [ "$latest" = "$pinned" ] && { echo "$repo: $pinned is the latest release."; continue; }
     name=${repo##*/}
     title="Update the $name skill to $latest"
-    if ! found=$(gh issue list --state all --search "$latest in:title" --limit 100 --json title --jq '.[].title'); then
+    # A plain list, not --search: the search index shows a new issue only
+    # after a delay, and the next run then opens a duplicate.
+    if ! found=$(gh issue list --state all --limit 1000 --json title --jq '.[].title'); then
       echo "check-skill-updates: cannot list the issues for $repo." >&2
       status=1
       continue
@@ -29,7 +31,7 @@ echo "$pins" | {
       echo "$repo: an issue for $latest exists."
       continue
     fi
-    gh issue create --title "$title" --body "$(cat <<EOF
+    body=$(cat <<EOF
 $repo published the release $latest. \`AGENTS.md\` pins $pinned.
 
 - Read the release notes: https://github.com/$repo/releases/tag/$latest
@@ -38,7 +40,11 @@ $repo published the release $latest. \`AGENTS.md\` pins $pinned.
 
 \`scripts/check-skill-updates\` opened this issue.
 EOF
-)"
+)
+    if ! gh issue create --title "$title" --body "$body"; then
+      echo "check-skill-updates: cannot open the issue for $repo." >&2
+      status=1
+    fi
   done
   exit $status
 }
