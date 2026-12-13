@@ -373,8 +373,8 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 - Do not claim an issue. The parent agent claimed it.
 - If you find work outside the scope of your issue, open a new issue for it. Do not
   fix it in your branch. Record each dependency, as the Dependencies subsection states.
-- If your issue needs the change from a different issue, record the dependency. Then
-  stop. Do not run `scripts/release-claim`. Report the dependency to the parent agent.
+- If your issue needs the change from a different issue, record the dependency. Commit
+  your work on the branch. Then stop. Do not run `scripts/release-claim`. Report the dependency to the parent agent.
 - Commit the change. Then review it.
 - Push the branch. Then open the pull request.
 - Wait for the required checks.
