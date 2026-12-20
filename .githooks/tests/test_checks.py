@@ -175,14 +175,36 @@ class CheckPr(unittest.TestCase):
 
 
 class CheckSkills(Repo):
-    def test_identical_copies_pass_and_a_difference_fails(self):
-        for top in (".claude", ".agents"):
-            path = self.work / top / "skills" / "s"
-            path.mkdir(parents=True)
-            (path / "SKILL.md").write_text("same\n")
-        self.assertEqual(self.git("sh .githooks/check-skills").returncode, 0)
-        (self.work / ".agents/skills/s/SKILL.md").write_text("edited\n")
-        self.assertNotEqual(self.git("sh .githooks/check-skills").returncode, 0)
+    def setUp(self):
+        super().setUp()
+        (self.work / ".agents/skills/s").mkdir(parents=True)
+        (self.work / ".agents/skills/s/SKILL.md").write_text("text\n")
+        (self.work / ".claude/skills").mkdir(parents=True)
+
+    def check(self):
+        return self.git("sh .githooks/check-skills").returncode
+
+    def test_a_correct_symlink_passes(self):
+        (self.work / ".claude/skills/s").symlink_to("../../.agents/skills/s")
+        self.assertEqual(self.check(), 0)
+
+    def test_a_missing_symlink_fails(self):
+        self.assertNotEqual(self.check(), 0)
+
+    def test_a_copy_in_place_of_a_symlink_fails(self):
+        (self.work / ".claude/skills/s").mkdir()
+        (self.work / ".claude/skills/s/SKILL.md").write_text("text\n")
+        self.assertNotEqual(self.check(), 0)
+
+    def test_a_symlink_to_a_different_target_fails(self):
+        (self.work / ".claude/skills/s").symlink_to("../../.agents/skills/s")
+        (self.work / ".claude/skills/t").symlink_to("../../.agents/skills/s")
+        self.assertNotEqual(self.check(), 0)
+
+    def test_a_skill_only_in_the_claude_dir_fails(self):
+        (self.work / ".claude/skills/s").symlink_to("../../.agents/skills/s")
+        (self.work / ".claude/skills/u").mkdir()
+        self.assertNotEqual(self.check(), 0)
 
 
 class LintProse(Repo):
@@ -270,9 +292,9 @@ class LintProse(Repo):
 
 
 class UpdateSkill(Repo):
-    TABLE = ("| `cluedoc` | x | tag `v1.0.0` | `.claude/skills/` |\n"
-             "| `ponytail` | x | tag `v1.0.0` | both |\n"
-             "| `ponytail-review` | x | tag `v1.0.0` | both |\n")
+    TABLE = ("| `cluedoc` | x | tag `v1.0.0` |\n"
+             "| `ponytail` | x | tag `v1.0.0` |\n"
+             "| `ponytail-review` | x | tag `v1.0.0` |\n")
 
     def setUp(self):
         super().setUp()
@@ -283,27 +305,26 @@ class UpdateSkill(Repo):
         import base64
         return base64.b64encode(text.encode()).decode()
 
-    def test_ponytail_updates_both_skills_both_dirs_and_the_table(self):
+    def test_ponytail_updates_both_skills_in_the_agents_dir_and_the_table(self):
         self.answer({"git/ref/tags/v2.0.0": "refs/tags/v2.0.0",
                      "skills/ponytail/SKILL.md": self.b64("new ponytail\n"),
                      "skills/ponytail-review/SKILL.md": self.b64("new review\n"),
                      "LICENSE": self.b64("MIT\n")})
         result = self.git("sh scripts/update-skill ponytail v2.0.0")
         self.assertEqual(result.returncode, 0, result.stderr)
-        for top in (".claude", ".agents"):
-            self.assertEqual((self.work / top / "skills/ponytail/SKILL.md").read_text(), "new ponytail\n")
-            self.assertEqual((self.work / top / "skills/ponytail-review/LICENSE").read_text(), "MIT\n")
+        self.assertEqual((self.work / ".agents/skills/ponytail/SKILL.md").read_text(), "new ponytail\n")
+        self.assertEqual((self.work / ".agents/skills/ponytail-review/LICENSE").read_text(), "MIT\n")
+        self.assertFalse((self.work / ".claude/skills").exists())
         table = (self.work / "AGENTS.md").read_text()
         self.assertIn("| `ponytail` | x | tag `v2.0.0` |", table)
         self.assertIn("| `ponytail-review` | x | tag `v2.0.0` |", table)
         self.assertIn("| `cluedoc` | x | tag `v1.0.0` |", table)
-        self.assertEqual(self.git("sh .githooks/check-skills").returncode, 0)
 
-    def test_cluedoc_updates_only_the_claude_dir(self):
+    def test_cluedoc_updates_the_agents_dir(self):
         self.answer({"git/ref/tags/v2.0.0": "refs/tags/v2.0.0", "SKILL.md": self.b64("new cluedoc\n")})
         self.git("sh scripts/update-skill cluedoc v2.0.0", check=True)
-        self.assertEqual((self.work / ".claude/skills/cluedoc/SKILL.md").read_text(), "new cluedoc\n")
-        self.assertFalse((self.work / ".agents/skills/cluedoc").exists())
+        self.assertEqual((self.work / ".agents/skills/cluedoc/SKILL.md").read_text(), "new cluedoc\n")
+        self.assertFalse((self.work / ".claude/skills").exists())
         self.assertIn("| `cluedoc` | x | tag `v2.0.0` |", (self.work / "AGENTS.md").read_text())
 
     def test_missing_tag_or_empty_file_changes_nothing(self):
@@ -312,14 +333,14 @@ class UpdateSkill(Repo):
             result = self.git("sh scripts/update-skill ponytail v2.0.0")
             self.assertNotEqual(result.returncode, 0, answers)
             self.assertIn("Nothing changed", result.stderr)
-            self.assertFalse((self.work / ".claude/skills/ponytail").exists())
+            self.assertFalse((self.work / ".agents/skills/ponytail").exists())
             self.assertEqual((self.work / "AGENTS.md").read_text(), self.TABLE)
 
 
 class CheckSkillUpdates(Repo):
-    TABLE = ("| `a` | [x/a](https://github.com/x/a) | tag `v1.0.0` | both |\n"
-             "| `b` | [x/b](https://github.com/x/b) | tag `v1.0.0` | both |\n"
-             "| `b-review` | [x/b](https://github.com/x/b) | tag `v1.0.0` | both |\n")
+    TABLE = ("| `a` | [x/a](https://github.com/x/a) | tag `v1.0.0` |\n"
+             "| `b` | [x/b](https://github.com/x/b) | tag `v1.0.0` |\n"
+             "| `b-review` | [x/b](https://github.com/x/b) | tag `v1.0.0` |\n")
 
     def setUp(self):
         super().setUp()
