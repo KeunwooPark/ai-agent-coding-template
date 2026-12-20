@@ -462,7 +462,7 @@ The repository tracks its agent skills in two directories. Claude Code reads
 
 | Skill | Source | Version | Directories |
 | --- | --- | --- | --- |
-| `cluedoc` | [KeunwooPark/cluedoc](https://github.com/KeunwooPark/cluedoc) | tag `v1.1.0` | `.claude/skills/` |
+| `cluedoc` | [KeunwooPark/cluedoc](https://github.com/KeunwooPark/cluedoc) | tag `v1.3.0` | `.claude/skills/` |
 | `ponytail` | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | tag `v5.4.0` | both |
 | `ponytail-review` | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | tag `v5.4.0` | both |
 
