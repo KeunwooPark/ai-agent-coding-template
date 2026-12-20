@@ -41,10 +41,10 @@ A parent agent can run up to three sub-agents on independent issues at the same 
 Each agent that reads `AGENTS.md` follows the rules. Claude Code reads `CLAUDE.md`,
 which imports `AGENTS.md`.
 
-The skills live in two directories. Claude Code reads `.claude/skills/`. Codex, Cline
-and other agents read `.agents/skills/`. An agent with no skill support reads the
-`ponytail` `SKILL.md` files directly, as `AGENTS.md` states. `cluedoc` is in
-`.claude/skills/` only.
+Each skill lives once, in `.agents/skills/`. Codex, Cline and other agents read that
+directory. Claude Code reads `.claude/skills/`, which holds one symlink for each
+skill. An agent with no skill support reads the `ponytail` `SKILL.md` files directly,
+as `AGENTS.md` states.
 
 ## Requirements
 
@@ -66,8 +66,8 @@ and other agents read `.agents/skills/`. An agent with no skill support reads th
 AGENTS.md          the rules for each agent
 CLAUDE.md          imports AGENTS.md for Claude Code
 .githooks/         the pre-commit and pre-push hooks
-.claude/skills/    the skills for Claude Code
-.agents/skills/    the skills for other agents
+.agents/skills/    the skills for each agent
+.claude/skills/    a symlink to each skill, for Claude Code
 .worktrees/        the task worktrees, which git ignores
 ```
 

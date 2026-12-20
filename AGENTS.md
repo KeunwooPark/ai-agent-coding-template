@@ -457,14 +457,16 @@ Step 6 puts the hotfix commit itself into `staging`. A squash there makes `main`
 
 ## Skills
 
-The repository tracks its agent skills in two directories. Claude Code reads
-`.claude/skills/`. Codex, Cline and other agents read `.agents/skills/`.
+The repository tracks each agent skill once, in `.agents/skills/`. Codex, Cline and
+other agents read that directory. Claude Code reads only `.claude/skills/`. So
+`.claude/skills/` holds one symlink for each skill, for example
+`.claude/skills/cluedoc` to `../../.agents/skills/cluedoc`.
 
-| Skill | Source | Version | Directories |
-| --- | --- | --- | --- |
-| `cluedoc` | [KeunwooPark/cluedoc](https://github.com/KeunwooPark/cluedoc) | tag `v1.3.0` | `.claude/skills/` |
-| `ponytail` | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | tag `v5.4.0` | both |
-| `ponytail-review` | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | tag `v5.4.0` | both |
+| Skill | Source | Version |
+| --- | --- | --- |
+| `cluedoc` | [KeunwooPark/cluedoc](https://github.com/KeunwooPark/cluedoc) | tag `v1.3.0` |
+| `ponytail` | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | tag `v5.4.0` |
+| `ponytail-review` | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | tag `v5.4.0` |
 
 The `cluedoc` skill writes feature documentation, the papers, into `.cluedoc/`. The
 Coding section and the Code review section state how agents use the `ponytail`
@@ -473,7 +475,15 @@ skills.
 Each skill directory holds an exact copy of the upstream `SKILL.md`. Do not edit the
 copy. The next update removes a local edit. A `ponytail` skill directory also holds
 the upstream MIT `LICENSE`. Keep it with the copy. `.githooks/check-skills` checks
-that the two copies of each skill match.
+that each skill has a correct symlink in `.claude/skills/`.
+
+To add a skill, put it in `.agents/skills/<name>/`. Then create its symlink:
+`ln -s ../../.agents/skills/<name> .claude/skills/<name>`. Do not put a copy of a
+skill in `.claude/skills/`.
+
+Git on Windows can check out a symlink as a small text file. Then Claude Code does
+not find the skill. Before you clone on Windows, turn on Developer Mode or get the
+permission to create symlinks. Then turn on `core.symlinks`.
 
 To update a skill, open an issue first. Then run
 `scripts/update-skill <cluedoc|ponytail> <tag>`. The script checks that the tag exists,
