@@ -482,7 +482,8 @@ To add a skill, put it in `.agents/skills/<name>/`. Then create its symlink:
 skill in `.claude/skills/`.
 
 Git on Windows can check out a symlink as a small text file. Then Claude Code does
-not find the skill. Before you clone on Windows, turn on `core.symlinks`.
+not find the skill. Before you clone on Windows, turn on Developer Mode or get the
+permission to create symlinks. Then turn on `core.symlinks`.
 
 To update a skill, open an issue first. Then run
 `scripts/update-skill <cluedoc|ponytail> <tag>`. The script checks that the tag exists,
