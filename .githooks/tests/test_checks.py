@@ -421,14 +421,31 @@ class ClaimIssue(Repo):
             self.assertNotEqual(self.git("sh scripts/claim-issue 7 fix a").returncode, 0, answers)
         self.assertNotIn("refs/claims", self.git("git ls-remote origin", check=True).stdout)
 
-    def test_missing_or_empty_test_plan_stops_the_claim(self):
-        for body in ("No plan.", "## Tests\n\n## Next\n\n- a", "## Testing\n\n- a"):
+    def test_missing_or_empty_test_plan_keeps_the_claim_and_exits_3(self):
+        for issue, body in ((7, "No plan."), (8, "## Tests\n\n## Next\n\n- a"), (9, "## Testing\n\n- a")):
             self.answer({"--json body": body})
-            result = self.git("sh scripts/claim-issue 7 fix a")
-            self.assertNotEqual(result.returncode, 0, body)
+            result = self.git(f"sh scripts/claim-issue {issue} fix a")
+            self.assertEqual(result.returncode, 3, body)
             self.assertIn("no '## Tests' part", result.stderr)
-        self.assertNotIn("refs/claims", self.git("git ls-remote origin", check=True).stdout)
-        self.assertNotIn("issue edit", self.gh_calls())
+            self.assertIn(f"refs/claims/{issue}", self.git("git ls-remote origin", check=True).stdout)
+            self.assertTrue((self.work / f".worktrees/{issue}-a").is_dir())
+            self.assertTrue(result.stdout.strip().endswith(f".worktrees/{issue}-a"))
+        self.assertIn("issue edit 9 --add-label in-progress", self.gh_calls())
+
+    def test_plan_check_runs_after_the_owner_checks(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        self.answer({"--json body": "No plan."})
+        result = self.git("sh scripts/claim-issue 7 fix b")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Tests", result.stderr)
+
+    def test_unreadable_issue_body_keeps_the_claim_and_exits_3(self):
+        hook = self.tmp / "bin/gh"
+        hook.write_text(GH_STUB.replace("args = ", "args = sys.exit(1) if 'json body' in ' '.join(sys.argv) else None\nargs = "))
+        result = self.git("sh scripts/claim-issue 7 fix a")
+        self.assertEqual(result.returncode, 3)
+        self.assertIn("cannot read the issue", result.stderr)
+        self.assertIn("refs/claims/7", self.git("git ls-remote origin", check=True).stdout)
 
     def test_test_plan_with_crlf_line_ends_passes(self):
         self.answer({"--json body": "Text.\r\n\r\n## Tests\r\n\r\n- Unit: x\r\n"})

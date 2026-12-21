@@ -53,8 +53,9 @@ Each task starts from one GitHub issue.
 - If the issue does not state what "done" means, ask the user before you write code.
 - When you create an issue, add a `## Tests` part to its body. The Tests section
   below states its form.
-- If an issue has no `## Tests` part, add one before you claim the issue. If you
-  cannot choose the tests, ask the user.
+- If an issue has no `## Tests` part, claim the issue first. Then add the plan before
+  you write code. If you cannot choose the tests, ask the user.
+- Do not edit the body of an issue that a different agent claimed.
 - Own one issue at a time. The Worktrees section below states the limits. A parent
   agent is the one exception. The Sub-agents section below states its limits.
 - Keep the change inside the scope of the issue. If you find other work, open a new
@@ -85,8 +86,11 @@ The script prints the absolute path of the new worktree. It stops if the issue h
 claim ref, the `in-progress` label, a branch, a worktree or an open blocker. Then
 choose a different issue, and change nothing on it.
 
-The script also stops if the issue has no `## Tests` part with content. Then add the
-test plan to the issue body, and run the script again.
+After the claim, the script reads the `## Tests` part of the issue. If the issue has
+no such part, or the part is empty, the script exits with status 3. You then hold the claim, and the
+worktree is ready. Add the test plan to the issue body before you write code. Only
+the owner of the claim writes the plan, so two agents cannot overwrite each other's
+plan.
 
 If the user asks you to take an issue that has a claim, tell the user which branch
 holds the claim. The script prints that branch. Continue only when the user confirms.
@@ -382,7 +386,8 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
    blocker.
 2. Do not choose two issues that probably change the same file.
 3. Claim each issue with `scripts/claim-issue`. The Claim subsection above states
-   how.
+   how. If the script exits with status 3, add the test plan to the issue before you
+   start its sub-agent.
 4. Start one sub-agent for each issue. Give it the issue number, the branch and the
    absolute path of the worktree.
 5. Run no more than three sub-agents at a time.
