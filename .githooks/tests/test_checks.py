@@ -498,6 +498,49 @@ class ClaimIssue(Repo):
         self.assertIn("you hold the claim on #7", result.stderr)
 
 
+class AbandonIssue(Repo):
+    def refs(self):
+        return self.git("git ls-remote origin", check=True).stdout
+
+    def test_abandon_frees_the_issue_for_a_new_claim(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        result = self.git("sh scripts/abandon-issue 7")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        refs = self.refs()
+        for gone in ("refs/claims/7", "fix/7-a", "refs/abandoned/"):
+            self.assertNotIn(gone, refs)
+        self.assertFalse((self.work / ".worktrees/7-a").exists())
+        self.assertNotIn("fix/7-a", self.git("git branch", check=True).stdout)
+        self.assertIn("--remove-label in-progress", self.gh_calls())
+        result = self.git("sh scripts/claim-issue 7 fix b")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_new_commits_are_saved_and_named_in_a_comment(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        tree = self.work / ".worktrees/7-a"
+        self.git("git commit -q --no-verify --allow-empty -m work", cwd=tree, check=True)
+        sha = self.git("git rev-parse HEAD", cwd=tree, check=True).stdout.strip()
+        result = self.git("sh scripts/abandon-issue 7")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        refs = self.refs()
+        self.assertIn(f"{sha}\trefs/abandoned/7/{sha}", refs)
+        self.assertNotIn("fix/7-a", refs)
+        self.assertIn(f"refs/abandoned/7/{sha}", self.gh_calls())
+
+    def test_dirty_worktree_stops_and_changes_nothing(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        (self.work / ".worktrees/7-a/new.txt").write_text("x")
+        self.log.write_text("")
+        result = self.git("sh scripts/abandon-issue 7")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Nothing changed", result.stderr)
+        refs = self.refs()
+        self.assertIn("refs/claims/7", refs)
+        self.assertIn("refs/heads/fix/7-a", refs)
+        self.assertTrue((self.work / ".worktrees/7-a").is_dir())
+        self.assertEqual(self.gh_calls(), "")
+
+
 class FinishPr(Repo):
     def test_merged_pr_cleans_up_everything(self):
         self.git("sh scripts/claim-issue 7 fix a", check=True)
