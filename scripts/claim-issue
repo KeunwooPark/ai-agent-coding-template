@@ -25,6 +25,18 @@ fi
 blockers=$(gh issue view "$issue" --json blockedBy \
   --jq '[.blockedBy.nodes[] | select(.state == "OPEN") | .number] | join(" ")')
 [ -z "$blockers" ] || stop "open issues block #$issue: $blockers."
+# A test plan must exist before the work starts. The heading must have content
+# before the next heading of the same or a higher level.
+body=$(gh issue view "$issue" --json body --jq .body)
+if ! printf '%s\n' "$body" | awk '
+  { sub(/\r$/, "") }
+  /^## Tests[ \t]*$/ { part = 1; next }
+  part && /^##? / { exit }
+  part && NF { found = 1; exit }
+  END { exit !found }'; then
+  echo "claim-issue: issue #$issue has no '## Tests' part. Add the test plan to the issue, then run this script again." >&2
+  exit 1
+fi
 if [ -n "$(git ls-remote origin "refs/claims/$issue")" ]; then
   git fetch -q origin "refs/claims/$issue"
   stop "a claim exists: $(git log -1 --format=%s FETCH_HEAD)"

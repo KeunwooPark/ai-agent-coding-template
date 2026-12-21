@@ -51,6 +51,10 @@ Each task starts from one GitHub issue.
   `gh issue create`. Tell the user the issue number.
 - Read the issue and its comments before you start.
 - If the issue does not state what "done" means, ask the user before you write code.
+- When you create an issue, add a `## Tests` part to its body. The Tests section
+  below states its form.
+- If an issue has no `## Tests` part, add one before you claim the issue. If you
+  cannot choose the tests, ask the user.
 - Own one issue at a time. The Worktrees section below states the limits. A parent
   agent is the one exception. The Sub-agents section below states its limits.
 - Keep the change inside the scope of the issue. If you find other work, open a new
@@ -80,6 +84,9 @@ Claim the issue, create its branch and create its worktree with one command:
 The script prints the absolute path of the new worktree. It stops if the issue has a
 claim ref, the `in-progress` label, a branch, a worktree or an open blocker. Then
 choose a different issue, and change nothing on it.
+
+The script also stops if the issue has no `## Tests` part with content. Then add the
+test plan to the issue body, and run the script again.
 
 If the user asks you to take an issue that has a claim, tell the user which branch
 holds the claim. The script prints that branch. Continue only when the user confirms.
@@ -177,6 +184,38 @@ change that solves the full task.
 - The Writing style section governs each reply, comment and document. `ponytail` does
   not change it.
 
+## Tests
+
+Each issue holds its test plan in a `## Tests` part of its body. The agent that
+writes the issue writes the plan. The agent that does the work follows it.
+
+| Level | What it checks | Necessary when |
+| --- | --- | --- |
+| Unit | one function or module, with no real process, network or database | the change adds or changes logic: a branch, a parser, a calculation |
+| Integration | two or more parts across a real boundary: a database, a queue, an API, a file system or a subprocess | the change crosses a boundary, or changes how one part talks to a different part |
+| End-to-end (e2e) | a full user flow through the running system | the change alters a flow that a user or a client follows |
+
+Write the plan in this form:
+
+    ## Tests
+
+    - Unit: <what the tests check>
+    - Integration: <what the tests check>, or None: <reason>
+    - E2E: <what the tests check>, or None: <reason>
+    - Regression: <the test that fails before the fix>
+
+- Give each level one line. If a level does not apply, write `None` and the reason.
+- Add the Regression line only for a bug fix. Its test fails before the fix and
+  passes after it.
+- Connect each "done" statement of the issue to at least one test. If no test
+  applies, state the reason.
+- Use the lowest level that can find the defect. Add a higher level only when a
+  lower level cannot find it.
+- Put each test in a suite that a hook runs. `TEST_CMD` runs the fast suite.
+  `CHECK_CMD` runs the slow integration and e2e suites.
+- If the plan changes during the work, edit the `## Tests` part of the issue. State
+  the reason in the pull-request body.
+
 ## Code review
 
 Review each change before you open its pull request. The author of a change does not
@@ -214,6 +253,9 @@ Give the reviewer these instructions:
 - If the skill conflicts with this list, this list wins.
 - Look for a bug, a gap between the change and the issue, a broken `AGENTS.md` rule
   and a missing test.
+- Compare the tests in the change with the `## Tests` part of the issue. Report each
+  planned test that the change does not add. Report a change that needs a higher
+  test level than the plan states.
 - For each finding, report the file, the line, the defect and a concrete failure
   scenario.
 - Do not report a finding that has no failure scenario.
@@ -570,7 +612,8 @@ then gives `main` and `staging` one common history.
 4. If the `in-progress` label does not exist, create it:
    `gh label create in-progress --color FBCA04`. `scripts/claim-issue` needs it.
 5. Set `LINT_CMD` and `TEST_CMD` in `.githooks/pre-commit`.
-6. Set `CHECK_CMD` in `.githooks/pre-push`.
+6. Set `CHECK_CMD` in `.githooks/pre-push`. If the project has integration or e2e
+   suites, put them in `CHECK_CMD` too.
 7. Put `git config core.hooksPath .githooks` in the project's install step.
 8. Run `/cluedoc init` after the project has its first code. The command writes the
    first papers to `.cluedoc/`. It also adds a sync block to `AGENTS.md`.

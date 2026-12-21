@@ -10,6 +10,7 @@ code. Several agents can work at the same time. Each agent follows one set of ru
 | --- | --- |
 | `AGENTS.md` | The rules for each agent. Claude Code reads them through `CLAUDE.md`. |
 | Issues and claims | Each task starts from one GitHub issue. A claim ref, `refs/claims/<number>`, lets only one agent own an issue. |
+| Test plans | Each issue states its unit, integration and e2e tests in a `## Tests` part. `scripts/claim-issue` refuses an issue without one. |
 | Worktrees | Each issue gets one worktree under `.worktrees/`, one branch and one pull request. |
 | Branches | `staging` takes the task pull requests. `main` takes the releases. |
 | Git hooks | `.githooks/` runs lint and the tests before each commit, and the slower checks before each push. |
@@ -24,10 +25,14 @@ issue -> claim -> worktree -> code -> review -> pull request -> staging -> relea
 ```
 
 1. You open an issue, or you ask an agent for the work. The agent then opens the issue.
+   Each issue holds a test plan in a `## Tests` part. If your issue has none, the
+   agent adds it.
 2. The agent claims the issue and creates a worktree from `origin/staging`.
-3. The agent writes the code. The pre-commit hook runs lint and the tests.
-4. A fresh reviewer agent reviews the change. The agent fixes each defect that the
-   change adds. It opens a follow-up issue for each defect that the old code had.
+3. The agent writes the code and the tests in the plan. The pre-commit hook runs lint
+   and the tests.
+4. A fresh reviewer agent reviews the change and compares its tests with the plan. The
+   agent fixes each defect that the change adds. It opens a follow-up issue for each
+   defect that the old code had.
 5. The agent opens a pull request to `staging` and merges it.
 6. When you ask for a release, an agent opens a release pull request from `staging`
    to `main`.
