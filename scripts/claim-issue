@@ -32,6 +32,19 @@ fi
 [ -z "$(git ls-remote --heads origin "*/$issue-*")" ] || stop "a branch for #$issue exists on origin."
 ! git worktree list | grep -q "/\.worktrees/$issue-" || stop "a worktree for #$issue exists."
 ! git rev-parse --verify --quiet "refs/heads/$branch" >/dev/null || stop "a local branch $branch exists."
+# A test plan must exist before the work starts. Check it after the owner
+# checks, so that an agent edits only an issue that nobody holds. The heading
+# must have content before the next heading of the same or a higher level.
+body=$(gh issue view "$issue" --json body --jq .body)
+if ! printf '%s\n' "$body" | awk '
+  { sub(/\r$/, "") }
+  /^## Tests[ \t]*$/ { part = 1; next }
+  part && /^##? / { exit }
+  part && NF { found = 1; exit }
+  END { exit !found }'; then
+  echo "claim-issue: issue #$issue has no '## Tests' part. Add the test plan to the issue, then run this script again." >&2
+  exit 1
+fi
 
 git fetch -q origin
 claim=$(git commit-tree "origin/$base^{tree}" -p "origin/$base" -m "Claim #$issue. Branch: $branch.")

@@ -81,6 +81,8 @@ class Repo(unittest.TestCase):
             self.git(cmd, check=True)
 
     def answer(self, answers):
+        # scripts/claim-issue needs a test plan in the issue body.
+        answers = {"--json body": "## Tests\n\n- Unit: x", **answers}
         self.answers.write_text(json.dumps(answers))
 
     def git(self, cmd, cwd=None, **kw):
@@ -357,6 +359,7 @@ class CheckSkillUpdates(Repo):
         self.assertEqual(len(creates), 1, creates)
         self.assertIn("--title Update the b skill to v2.0.0", creates[0])
         self.assertIn("scripts/update-skill b v2.0.0", self.gh_calls())
+        self.assertIn("## Tests", self.gh_calls())
 
     def test_existing_issue_stops_a_duplicate(self):
         self.answer({"repos/x/a/releases/latest": "v1.0.0", "repos/x/b/releases/latest": "v2.0.0",
@@ -417,6 +420,20 @@ class ClaimIssue(Repo):
             self.answer(answers)
             self.assertNotEqual(self.git("sh scripts/claim-issue 7 fix a").returncode, 0, answers)
         self.assertNotIn("refs/claims", self.git("git ls-remote origin", check=True).stdout)
+
+    def test_missing_or_empty_test_plan_stops_the_claim(self):
+        for body in ("No plan.", "## Tests\n\n## Next\n\n- a", "## Testing\n\n- a"):
+            self.answer({"--json body": body})
+            result = self.git("sh scripts/claim-issue 7 fix a")
+            self.assertNotEqual(result.returncode, 0, body)
+            self.assertIn("no '## Tests' part", result.stderr)
+        self.assertNotIn("refs/claims", self.git("git ls-remote origin", check=True).stdout)
+        self.assertNotIn("issue edit", self.gh_calls())
+
+    def test_test_plan_with_crlf_line_ends_passes(self):
+        self.answer({"--json body": "Text.\r\n\r\n## Tests\r\n\r\n- Unit: x\r\n"})
+        result = self.git("sh scripts/claim-issue 7 fix a")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_failed_push_is_not_a_lost_race(self):
         hook = self.tmp / "origin.git/hooks/pre-receive"
