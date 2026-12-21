@@ -64,7 +64,13 @@ Each task starts from one GitHub issue.
   the merge into `staging`.
 - Claim the issue before you create its worktree. The next subsection states how.
 - If you abandon an issue, write a comment on it. State what you found and why you
-  stopped. Then run `scripts/release-claim <number>`.
+  stopped. Then run `scripts/abandon-issue <number>`.
+
+`scripts/abandon-issue` saves each commit that the base branch does not have under
+`refs/abandoned/<issue>/<sha>` on `origin`. It names that ref in a comment on the
+issue. Then it removes the worktree, deletes the branch and releases the claim. A
+different agent can then claim the issue. The script stops if the worktree has
+changes, and then it changes nothing.
 
 GitHub applies `Closes` only to a pull request that targets the default branch. So
 `staging` must be the default branch.
@@ -94,8 +100,8 @@ plan.
 
 If the user asks you to take an issue that has a claim, tell the user which branch
 holds the claim. The script prints that branch. Continue only when the user confirms.
-Then ask the user to release the old claim and delete its branch. After that, run the
-script.
+Then ask the user to run `scripts/abandon-issue <number>` for the old claim. After
+that, run `scripts/claim-issue`.
 
 If a claim ref has no branch on `origin` and no open pull request, the claim is
 possibly stale. Tell the user. Do not delete a claim ref that you did not create.
@@ -151,8 +157,8 @@ an update of either branch and a task branch with a different name.
   global worktree directory.
 - After a merge, run `scripts/finish-pr <number>`. The Pull requests section states
   what it does.
-- If you abandon a task, check that its worktree is clean. Then run
-  `git worktree remove <path>` and `git worktree prune`.
+- If you abandon a task, use `scripts/abandon-issue`. The Issues section states the
+  steps.
 
 ## Git hooks
 
@@ -421,7 +427,7 @@ at a time" does not apply to the parent agent. It applies to each sub-agent.
 - If you find work outside the scope of your issue, open a new issue for it. Do not
   fix it in your branch. Record each dependency, as the Dependencies subsection states.
 - If your issue needs the change from a different issue, record the dependency. Commit
-  your work on the branch. Then stop. Do not run `scripts/release-claim`. Report the
+  your work on the branch. Then stop. Do not run `scripts/abandon-issue`. Report the
   dependency to the parent agent.
 - Commit the change. Then review it.
 - Push the branch. Then open the pull request.
