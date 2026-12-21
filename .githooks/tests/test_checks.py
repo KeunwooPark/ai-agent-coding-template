@@ -81,6 +81,8 @@ class Repo(unittest.TestCase):
             self.git(cmd, check=True)
 
     def answer(self, answers):
+        # scripts/claim-issue needs a test plan in the issue body.
+        answers = {"--json body": "## Tests\n\n- Unit: x", **answers}
         self.answers.write_text(json.dumps(answers))
 
     def git(self, cmd, cwd=None, **kw):
@@ -357,6 +359,7 @@ class CheckSkillUpdates(Repo):
         self.assertEqual(len(creates), 1, creates)
         self.assertIn("--title Update the b skill to v2.0.0", creates[0])
         self.assertIn("scripts/update-skill b v2.0.0", self.gh_calls())
+        self.assertIn("## Tests", self.gh_calls())
 
     def test_existing_issue_stops_a_duplicate(self):
         self.answer({"repos/x/a/releases/latest": "v1.0.0", "repos/x/b/releases/latest": "v2.0.0",
@@ -418,6 +421,37 @@ class ClaimIssue(Repo):
             self.assertNotEqual(self.git("sh scripts/claim-issue 7 fix a").returncode, 0, answers)
         self.assertNotIn("refs/claims", self.git("git ls-remote origin", check=True).stdout)
 
+    def test_missing_or_empty_test_plan_keeps_the_claim_and_exits_3(self):
+        for issue, body in ((7, "No plan."), (8, "## Tests\n\n## Next\n\n- a"), (9, "## Testing\n\n- a")):
+            self.answer({"--json body": body})
+            result = self.git(f"sh scripts/claim-issue {issue} fix a")
+            self.assertEqual(result.returncode, 3, body)
+            self.assertIn("no '## Tests' part", result.stderr)
+            self.assertIn(f"refs/claims/{issue}", self.git("git ls-remote origin", check=True).stdout)
+            self.assertTrue((self.work / f".worktrees/{issue}-a").is_dir())
+            self.assertTrue(result.stdout.strip().endswith(f".worktrees/{issue}-a"))
+        self.assertIn("issue edit 9 --add-label in-progress", self.gh_calls())
+
+    def test_plan_check_runs_after_the_owner_checks(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        self.answer({"--json body": "No plan."})
+        result = self.git("sh scripts/claim-issue 7 fix b")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Tests", result.stderr)
+
+    def test_unreadable_issue_body_keeps_the_claim_and_exits_3(self):
+        hook = self.tmp / "bin/gh"
+        hook.write_text(GH_STUB.replace("args = ", "args = sys.exit(1) if 'json body' in ' '.join(sys.argv) else None\nargs = "))
+        result = self.git("sh scripts/claim-issue 7 fix a")
+        self.assertEqual(result.returncode, 3)
+        self.assertIn("cannot read the issue", result.stderr)
+        self.assertIn("refs/claims/7", self.git("git ls-remote origin", check=True).stdout)
+
+    def test_test_plan_with_crlf_line_ends_passes(self):
+        self.answer({"--json body": "Text.\r\n\r\n## Tests\r\n\r\n- Unit: x\r\n"})
+        result = self.git("sh scripts/claim-issue 7 fix a")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_failed_push_is_not_a_lost_race(self):
         hook = self.tmp / "origin.git/hooks/pre-receive"
         hook.write_text("#!/bin/sh\n! grep -q refs/claims/\n")
@@ -462,6 +496,49 @@ class ClaimIssue(Repo):
         result = self.git("sh scripts/claim-issue 7 fix a")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("you hold the claim on #7", result.stderr)
+
+
+class AbandonIssue(Repo):
+    def refs(self):
+        return self.git("git ls-remote origin", check=True).stdout
+
+    def test_abandon_frees_the_issue_for_a_new_claim(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        result = self.git("sh scripts/abandon-issue 7")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        refs = self.refs()
+        for gone in ("refs/claims/7", "fix/7-a", "refs/abandoned/"):
+            self.assertNotIn(gone, refs)
+        self.assertFalse((self.work / ".worktrees/7-a").exists())
+        self.assertNotIn("fix/7-a", self.git("git branch", check=True).stdout)
+        self.assertIn("--remove-label in-progress", self.gh_calls())
+        result = self.git("sh scripts/claim-issue 7 fix b")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_new_commits_are_saved_and_named_in_a_comment(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        tree = self.work / ".worktrees/7-a"
+        self.git("git commit -q --no-verify --allow-empty -m work", cwd=tree, check=True)
+        sha = self.git("git rev-parse HEAD", cwd=tree, check=True).stdout.strip()
+        result = self.git("sh scripts/abandon-issue 7")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        refs = self.refs()
+        self.assertIn(f"{sha}\trefs/abandoned/7/{sha}", refs)
+        self.assertNotIn("fix/7-a", refs)
+        self.assertIn(f"refs/abandoned/7/{sha}", self.gh_calls())
+
+    def test_dirty_worktree_stops_and_changes_nothing(self):
+        self.git("sh scripts/claim-issue 7 fix a", check=True)
+        (self.work / ".worktrees/7-a/new.txt").write_text("x")
+        self.log.write_text("")
+        result = self.git("sh scripts/abandon-issue 7")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Nothing changed", result.stderr)
+        refs = self.refs()
+        self.assertIn("refs/claims/7", refs)
+        self.assertIn("refs/heads/fix/7-a", refs)
+        self.assertTrue((self.work / ".worktrees/7-a").is_dir())
+        self.assertEqual(self.gh_calls(), "")
 
 
 class FinishPr(Repo):
