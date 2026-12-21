@@ -325,9 +325,9 @@ Follow these steps for each issue.
 If the user asks you to keep a branch, do not run `scripts/finish-pr`. Do not run it
 for a pull request that another agent or another task owns.
 
-Merge a task pull request into `staging` when all its required checks pass and the
-last review decision is to merge. You do not need a request from the user. If the
-user asks you to hold a pull request, do not merge it.
+A task pull request comes from a task branch and targets `staging`. Merge it when all
+its required checks pass and the last review decision is to merge. You do not need a
+request from the user. If the user asks you to hold a pull request, do not merge it.
 
 If a check fails, do not merge. Fix the branch. Review the fix, as the Code review
 section states. Push the branch again, and wait for the checks on the new head.
