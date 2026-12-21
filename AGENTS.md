@@ -53,11 +53,9 @@ Each task starts from one GitHub issue.
 - If the issue does not state what "done" means, ask the user before you write code.
 - When you create an issue, add a `## Tests` part to its body. The Tests section
   below states its form.
-- If an issue has no `## Tests` part, claim the issue first. Then add the plan before
-  you write code. If you cannot choose the tests, ask the user.
+- If an issue has no `## Tests` part, claim it first. The Claim subsection states the
+  next steps.
 - Do not edit the body of an issue that a different agent claimed.
-- Own one issue at a time. The Worktrees section below states the limits. A parent
-  agent is the one exception. The Sub-agents section below states its limits.
 - Keep the change inside the scope of the issue. If you find other work, open a new
   issue for it. Do not fix it in the current branch.
 - Put `Closes #<number>` in the pull-request body. GitHub then closes the issue at
@@ -84,7 +82,8 @@ All agents use the same GitHub account, so an assignee does not show which agent
 an issue. A claim ref on `origin` shows it instead: `refs/claims/<number>`. Only one
 agent can create it.
 
-Claim the issue, create its branch and create its worktree with one command:
+Claim the issue, create its branch and create its worktree with one command. Create
+a task branch or a task worktree only with this command.
 
     scripts/claim-issue <number> <type> <slug>
 
@@ -93,10 +92,10 @@ claim ref, the `in-progress` label, a branch, a worktree or an open blocker. The
 choose a different issue, and change nothing on it.
 
 After the claim, the script reads the `## Tests` part of the issue. If the issue has
-no such part, or the part is empty, the script exits with status 3. You then hold the claim, and the
-worktree is ready. Add the test plan to the issue body before you write code. Only
-the owner of the claim writes the plan, so two agents cannot overwrite each other's
-plan.
+no such part, or the part is empty, the script exits with status 3. You then hold
+the claim, and the worktree is ready. Add the test plan to the issue body before you
+write code. If you cannot choose the tests, ask the user. Only the owner of the claim
+writes the plan, so two agents cannot overwrite each other's plan.
 
 If the user asks you to take an issue that has a claim, tell the user which branch
 holds the claim. The script prints that branch. Continue only when the user confirms.
@@ -136,8 +135,8 @@ request. Treat any other branch that a ruleset protects the same way.
 - Do not merge a task branch into a protected branch in the local checkout.
 - Keep each local protected branch equal to its remote tracking branch.
 
-Create each task branch with `scripts/claim-issue`. The script names the branch
-`<type>/<issue>-<slug>`, for example `fix/42-empty-login`. Use one of these types:
+`scripts/claim-issue` names each task branch `<type>/<issue>-<slug>`, for example
+`fix/42-empty-login`. Use one of these types:
 `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. A hotfix uses `hotfix`, and its
 branch starts from `origin/main`.
 
@@ -152,9 +151,8 @@ an update of either branch and a task branch with a different name.
   create the next worktree. A parent agent is the one exception.
 - Other agents work on other issues at the same time, each in its own worktree. A
   worktree that another agent owns does not block you.
-- Create a task worktree only with `scripts/claim-issue`. The script puts it at
-  `.worktrees/<issue>-<slug>`. Do not create a sibling directory, and do not use a
-  global worktree directory.
+- `scripts/claim-issue` puts each task worktree at `.worktrees/<issue>-<slug>`. Do not
+  create a sibling directory, and do not use a global worktree directory.
 - After a merge, run `scripts/finish-pr <number>`. The Pull requests section states
   what it does.
 - If you abandon a task, use `scripts/abandon-issue`. The Issues section states the
@@ -171,7 +169,7 @@ If the project has a package manager, put that command in its install step. For
 example, use the `prepare` script in `package.json`.
 
 - `pre-commit` refuses a commit on a protected branch. It runs `lint-prose`, checks
-  the skill copies and runs `.githooks/tests`. Then it runs `LINT_CMD` and
+  the skill symlinks and runs `.githooks/tests`. Then it runs `LINT_CMD` and
   `TEST_CMD`.
 - `pre-push` refuses a bad branch name and an update of a protected branch. If the
   push sends a commit that `origin` does not have, it then runs `CHECK_CMD`.
@@ -197,7 +195,8 @@ change that solves the full task.
 ## Tests
 
 Each issue holds its test plan in a `## Tests` part of its body. The agent that
-writes the issue writes the plan. The agent that does the work follows it.
+writes the issue writes the plan. If the issue has no plan, the owner of the claim
+writes it. The agent that does the work follows the plan.
 
 | Level | What it checks | Necessary when |
 | --- | --- | --- |
@@ -289,7 +288,7 @@ If two rounds in a row find new defects that are not small, check the design of 
 change before the next round. If the design causes the defects, fix the design.
 
 A sub-agent makes the same decision. It opens the pull request and reports its
-decision to the parent agent. It does not merge.
+decision to the parent agent.
 
 If your tool cannot start a reviewer agent, do not review the change yourself. If you
 are a sub-agent, open the pull request. State in your report that the review did not
@@ -302,7 +301,8 @@ same steps with a new reviewer agent. Push each fix before the merge. Update the
 
 In the pull-request body, add a `Review` part. State the number of rounds and the
 reason for your last decision. List each real finding and its fix. Mark each obvious
-fix that no reviewer saw. List each follow-up issue. List each finding that you rejected, and give the reason.
+fix that no reviewer saw. List each follow-up issue. List each finding that you
+rejected, and give the reason.
 
 ## Pull requests
 
@@ -325,14 +325,9 @@ Follow these steps for each issue.
 If the user asks you to keep a branch, do not run `scripts/finish-pr`. Do not run it
 for a pull request that another agent or another task owns.
 
-Merge a task pull request when all its required checks pass and the last review
-decision is to merge. You do not need a request from the user. If the user asks you
-to hold a pull request, do not merge it. If you are a sub-agent, do not merge. The
-parent agent merges each pull request.
-
-This rule applies only to a task pull request that targets `staging`. A release pull
-request and the two hotfix pull requests are not task pull requests. Merge each one
-only when the user asks for the merge.
+A task pull request comes from a task branch and targets `staging`. Merge it when all
+its required checks pass and the last review decision is to merge. You do not need a
+request from the user. If the user asks you to hold a pull request, do not merge it.
 
 If a check fails, do not merge. Fix the branch. Review the fix, as the Code review
 section states. Push the branch again, and wait for the checks on the new head.
@@ -557,10 +552,11 @@ Claude Code reads `CLAUDE.md` and does not read `AGENTS.md`. So `CLAUDE.md` hold
 only the import `@AGENTS.md`. Put each Claude Code rule in this section, not in
 `CLAUDE.md`.
 
-- Create a task worktree with `scripts/claim-issue`. Enter it by path.
-- The `EnterWorktree` tool defaults to `.claude/worktrees/`, and the worktree policy
-  forbids that directory. Use the tool only with an explicit `path` argument that
-  points at a worktree under `.worktrees/`.
+- Enter each task worktree by path.
+- The `EnterWorktree` tool and the `isolation: "worktree"` option of the `Agent` tool
+  create a worktree in `.claude/worktrees/`. The worktree policy forbids that
+  directory. Use `EnterWorktree` only with an explicit `path` under `.worktrees/`. Do
+  not set `isolation: "worktree"`.
 - The pre-commit hook runs lint and the full test suite, and it can take several
   minutes. Allow for that time. Do not time the commit out.
 - A commit that returns in seconds possibly did not run the hook. Git skips a missing
@@ -576,14 +572,12 @@ only the import `@AGENTS.md`. Put each Claude Code rule in this section, not in
 The Sub-agents section above states the roles. These rules apply to the
 `Agent` tool.
 
-- Do not set `isolation: "worktree"` on the `Agent` tool. It creates the worktree in
-  `.claude/worktrees/`, and it can start the branch from `main`, not from
-  `origin/staging`.
-- That option also changes `core.hooksPath` to an absolute path, and it does not
-  change the value back. `check-hooks` then fails at the next commit. If you see that
-  failure, run `git config core.hooksPath .githooks`.
-- Create each worktree yourself with `scripts/claim-issue`. Put the path that it
-  prints in the prompt of the sub-agent.
+- The `isolation: "worktree"` option can start the branch from `main`, not from
+  `origin/staging`. It also changes `core.hooksPath` to an absolute path, and it does
+  not change the value back. `check-hooks` then fails at the next commit. If you see
+  that failure, run `git config core.hooksPath .githooks`.
+- Put the worktree path that `scripts/claim-issue` prints in the prompt of the
+  sub-agent.
 - Tell the sub-agent to run each command in that path. A sub-agent's shell starts in
   the primary checkout, not in the worktree.
 - Give the sub-agent the `AGENTS.md` rules for a sub-agent. It does not see your
