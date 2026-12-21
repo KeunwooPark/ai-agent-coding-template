@@ -42,7 +42,9 @@ $repo published the release $latest. \`AGENTS.md\` pins $pinned.
 
 ## Tests
 
-- Unit, integration and e2e: None. The change copies upstream skill files. \`.githooks/check-skills\` checks the links.
+- Unit: None. The change copies upstream skill files. \`.githooks/check-skills\` checks the links.
+- Integration: None. The change copies upstream skill files.
+- E2E: None. The change copies upstream skill files.
 EOF
 )
     if ! gh issue create --title "$title" --body "$body"; then

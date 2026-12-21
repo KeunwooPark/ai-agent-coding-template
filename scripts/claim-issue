@@ -25,8 +25,16 @@ fi
 blockers=$(gh issue view "$issue" --json blockedBy \
   --jq '[.blockedBy.nodes[] | select(.state == "OPEN") | .number] | join(" ")')
 [ -z "$blockers" ] || stop "open issues block #$issue: $blockers."
-# A test plan must exist before the work starts. The heading must have content
-# before the next heading of the same or a higher level.
+if [ -n "$(git ls-remote origin "refs/claims/$issue")" ]; then
+  git fetch -q origin "refs/claims/$issue"
+  stop "a claim exists: $(git log -1 --format=%s FETCH_HEAD)"
+fi
+[ -z "$(git ls-remote --heads origin "*/$issue-*")" ] || stop "a branch for #$issue exists on origin."
+! git worktree list | grep -q "/\.worktrees/$issue-" || stop "a worktree for #$issue exists."
+! git rev-parse --verify --quiet "refs/heads/$branch" >/dev/null || stop "a local branch $branch exists."
+# A test plan must exist before the work starts. Check it after the owner
+# checks, so that an agent edits only an issue that nobody holds. The heading
+# must have content before the next heading of the same or a higher level.
 body=$(gh issue view "$issue" --json body --jq .body)
 if ! printf '%s\n' "$body" | awk '
   { sub(/\r$/, "") }
@@ -37,13 +45,6 @@ if ! printf '%s\n' "$body" | awk '
   echo "claim-issue: issue #$issue has no '## Tests' part. Add the test plan to the issue, then run this script again." >&2
   exit 1
 fi
-if [ -n "$(git ls-remote origin "refs/claims/$issue")" ]; then
-  git fetch -q origin "refs/claims/$issue"
-  stop "a claim exists: $(git log -1 --format=%s FETCH_HEAD)"
-fi
-[ -z "$(git ls-remote --heads origin "*/$issue-*")" ] || stop "a branch for #$issue exists on origin."
-! git worktree list | grep -q "/\.worktrees/$issue-" || stop "a worktree for #$issue exists."
-! git rev-parse --verify --quiet "refs/heads/$branch" >/dev/null || stop "a local branch $branch exists."
 
 git fetch -q origin
 claim=$(git commit-tree "origin/$base^{tree}" -p "origin/$base" -m "Claim #$issue. Branch: $branch.")
