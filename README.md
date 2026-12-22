@@ -9,6 +9,7 @@ code. Several agents can work at the same time. Each agent follows one set of ru
 | Part | What it does |
 | --- | --- |
 | `AGENTS.md` | The rules for each agent. Claude Code reads them through `CLAUDE.md`. |
+| `docs/agents/` | The rules for a rare task: the setup, a release, a skill update and sub-agents. An agent reads a file only when it needs it. |
 | Issues and claims | Each task starts from one GitHub issue. A claim ref, `refs/claims/<number>`, lets only one agent own an issue. |
 | Test plans | Each issue states its unit, integration and e2e tests in a `## Tests` part. If an issue has none, `scripts/claim-issue` makes its owner add one before the code. |
 | Worktrees | Each issue gets one worktree under `.worktrees/`, one branch and one pull request. |
@@ -62,14 +63,14 @@ as `AGENTS.md` states.
 
 1. On GitHub, select **Use this template**. Do not select "Include all branches".
 2. Clone the new repository.
-3. Do the steps in the "Setup for a new repository" section of `AGENTS.md`. You can
-   ask an agent to do them.
+3. Do the steps in `docs/agents/setup.md`. You can ask an agent to do them.
 
 ## Repository layout
 
 ```
 AGENTS.md          the rules for each agent
 CLAUDE.md          imports AGENTS.md for Claude Code
+docs/agents/       the rules that an agent reads only for a rare task
 .githooks/         the pre-commit and pre-push hooks
 .agents/skills/    the skills for each agent
 .claude/skills/    a symlink to each skill, for Claude Code
