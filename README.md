@@ -40,7 +40,7 @@ issue -> claim -> worktree -> code -> review -> pull request -> staging -> relea
 7. When you ask for the merge, the agent merges the release pull request and tags it.
 
 A parent agent can run up to three sub-agents on independent issues at the same time.
-`AGENTS.md` states each rule in full.
+`AGENTS.md` and the files in `docs/agents/` state each rule in full.
 
 ## Supported agents
 
